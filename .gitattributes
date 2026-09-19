@@ -1,0 +1,5 @@
+# Store text as LF in the repo; Windows checkouts convert on the way out.
+* text=auto eol=lf
+*.png binary
+*.jpg binary
+*.jar binary

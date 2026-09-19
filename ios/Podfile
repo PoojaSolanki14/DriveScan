@@ -1,0 +1,73 @@
+# 15.5 is the floor set by the plugins, not a preference:
+#   google_mlkit_document_scanner 0.5.0 podspec  -> :ios, '15.5'
+#   firebase_core 4.x / firebase_auth 6.x        -> 15.0
+#   camera_avfoundation, image_picker_ios        -> 13.0
+# CocoaPods refuses to integrate a pod whose platform is above the target's,
+# so anything lower fails `pod install`. Keep IPHONEOS_DEPLOYMENT_TARGET in
+# Runner.xcodeproj (currently 13.0) in step with this when next editing it.
+platform :ios, '15.5'
+
+# CocoaPods analytics sends network stats synchronously affecting flutter build latency.
+ENV['COCOAPODS_DISABLE_STATS'] = 'true'
+
+project 'Runner', {
+  'Debug' => :debug,
+  'Profile' => :release,
+  'Release' => :release,
+}
+
+def flutter_root
+  generated_xcode_build_settings_path = File.expand_path(File.join('..', 'Flutter', 'Generated.xcconfig'), __FILE__)
+  unless File.exist?(generated_xcode_build_settings_path)
+    raise "#{generated_xcode_build_settings_path} must exist. If you're running pod install manually, make sure flutter pub get is executed first"
+  end
+
+  File.foreach(generated_xcode_build_settings_path) do |line|
+    matches = line.match(/FLUTTER_ROOT\=(.*)/)
+    return matches[1].strip if matches
+  end
+  raise "FLUTTER_ROOT not found in #{generated_xcode_build_settings_path}. Try deleting Generated.xcconfig, then run flutter pub get"
+end
+
+require File.expand_path(File.join('packages', 'flutter_tools', 'bin', 'podhelper'), flutter_root)
+
+flutter_ios_podfile_setup
+
+target 'Runner' do
+  use_frameworks!
+
+  flutter_install_all_ios_pods File.dirname(File.realpath(__FILE__))
+  target 'RunnerTests' do
+    inherit! :search_paths
+  end
+end
+
+post_install do |installer|
+  installer.pods_project.targets.each do |target|
+    flutter_additional_ios_build_settings(target)
+
+    target.build_configurations.each do |config|
+      # Pods that declare a lower minimum would otherwise build for it and
+      # trip Xcode's "deployment target is below the supported range" warning.
+      config.build_settings['IPHONEOS_DEPLOYMENT_TARGET'] = '15.5'
+
+      # permission_handler compiles every permission's code path out unless
+      # it is switched on here, and App Store review rejects binaries that
+      # reference privacy APIs without a matching usage string. Only the two
+      # this app asks for are enabled; both have usage descriptions in
+      # Runner/Info.plist (NSCameraUsageDescription,
+      # NSPhotoLibraryUsageDescription). Without these, request() on iOS
+      # returns permanentlyDenied immediately and never shows a dialog.
+      #
+      # Appended rather than assigned with `||=` (the form in the plugin's
+      # README), which silently does nothing on a target that already defines
+      # any preprocessor macro.
+      definitions = config.build_settings['GCC_PREPROCESSOR_DEFINITIONS'] || ['$(inherited)']
+      definitions = definitions.split(' ') if definitions.is_a?(String)
+      ['PERMISSION_CAMERA=1', 'PERMISSION_PHOTOS=1'].each do |flag|
+        definitions << flag unless definitions.include?(flag)
+      end
+      config.build_settings['GCC_PREPROCESSOR_DEFINITIONS'] = definitions
+    end
+  end
+end

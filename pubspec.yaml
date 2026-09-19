@@ -1,0 +1,124 @@
+name: drivescan
+description: "Scan documents to PDF and save them straight to Google Drive."
+publish_to: "none"
+
+# versionName+versionCode on Android, CFBundleShortVersionString+CFBundleVersion on iOS.
+version: 1.0.0+1
+
+environment:
+  # 3.12 is a hard floor: json_serializable 6.14 and the current build_runner
+  # chain require analyzer >=10, which only ships with Dart 3.12+.
+  sdk: ^3.12.0
+
+dependencies:
+  flutter:
+    sdk: flutter
+
+  # --- Firebase ---------------------------------------------------------------
+  firebase_core: ^4.12.1
+  firebase_auth: ^6.5.6
+
+  # --- Auth -------------------------------------------------------------------
+  # 7.x is the Google Identity Services rewrite: `initialize()` + `authenticate()`,
+  # with authorization (Drive scopes) split out from authentication. The old
+  # `signIn()` API is gone.
+  google_sign_in: ^7.2.0
+
+  # --- State & navigation -----------------------------------------------------
+  flutter_riverpod: ^3.3.2
+  go_router: ^17.3.0
+
+  # --- Models -----------------------------------------------------------------
+  freezed_annotation: ^3.1.0
+  json_annotation: ^4.12.0
+
+  # --- Platform services ------------------------------------------------------
+  flutter_secure_storage: ^10.3.1
+  connectivity_plus: ^7.3.1
+  package_info_plus: ^10.2.1
+  url_launcher: ^6.3.2
+
+  # --- UI ---------------------------------------------------------------------
+  dynamic_color: ^1.8.1 # Material You wallpaper palette, Android 12+
+  google_fonts: ^8.2.0
+  cupertino_icons: ^1.0.8
+  # Renders the official Google "G" from vector data rather than a bitmap.
+  # Google's branding terms require the unmodified mark, and shipping it as a
+  # path keeps it crisp at any density without four PNG variants.
+  flutter_svg: ^2.3.0
+
+  # --- Scanner ----------------------------------------------------------------
+  # Android only. Presents Google's own full-screen capture UI and returns
+  # finished, perspective-corrected files; its iOS class is a stub that answers
+  # FlutterMethodNotImplemented. See README "Two engines, one editor".
+  google_mlkit_document_scanner: ^0.5.0
+
+  # Drives the fallback engine on iOS and anywhere Play services is missing.
+  # Unused on the ML Kit path, which uses Play services' own camera.
+  camera: ^0.12.0+2
+  permission_handler: ^12.0.3
+  image_picker: ^1.2.3
+
+  # Pure-Dart pixel work: perspective warp, rotation, filters. Runs on
+  # isolates, never the UI thread.
+  image: ^4.9.1
+  path_provider: ^2.1.6
+  uuid: ^4.6.0
+
+  photo_view: ^0.15.0 # Pinch and double-tap zoom in the page preview
+
+  # --- PDF --------------------------------------------------------------------
+  # Writer only. Cannot read an existing PDF — its PdfDocumentParserBase is
+  # abstract with no implementation in any package. Used for generation, where
+  # PdfImage.jpeg embeds our JPEGs as DCTDecode with no re-encode.
+  pdf: ^3.13.0
+  vector_math: ^2.2.0 # Matrix4 for the watermark transform, via pdf's API
+
+  # Reader and manipulator, MIT, built on PDFium. Backs the viewer and the
+  # lossless merge/split (FPDF_ImportPagesByIndex copies page objects between
+  # documents, so text stays selectable).
+  #
+  # Chosen over syncfusion_flutter_pdfviewer, which is NOT free for commercial
+  # use — its Community License caps at <$1M revenue and <5 developers — and
+  # over flutter_pdfview, which is view-only and Android/iOS only.
+  pdfrx: ^2.4.7
+
+  printing: ^5.15.0 # System print dialog: AirPrint, Mopria, vendor plugins
+  share_plus: ^13.3.0
+  open_filex: ^4.7.0
+
+  # --- Cloud -------------------------------------------------------------------
+  # Drive v3 REST client. Auth comes from google_sign_in's authorizationClient
+  # (drive.file scope), injected as a bearer header by DriveStorageProvider —
+  # so no googleapis_auth or extension package is needed.
+  googleapis: ^17.0.0
+  http: ^1.6.0
+
+  # --- Diagnostics ------------------------------------------------------------
+  logger: ^2.7.0
+  intl: ^0.20.3
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+
+  flutter_lints: ^6.0.0
+  build_runner: ^2.15.1
+  json_serializable: ^6.14.0
+
+  # Pinned exactly, not caret-ranged, on purpose: the next freezed release is
+  # currently only available as a -dev prerelease (3.2.6-dev.1), and a caret
+  # range lets pub select it once no stable satisfies the other constraints.
+  # Model code is not something to generate with a prerelease. Revisit when
+  # freezed publishes a stable release built against analyzer 12/13.
+  freezed: 3.2.5
+
+  # NOTE: riverpod_generator and riverpod_lint are deliberately absent.
+  # riverpod_generator >=4.0.4 requires analyzer ^12/^13, which conflicts with
+  # stable freezed; and riverpod_lint 3.1.6 is broken on pub (declares
+  # analyzer ^13 while pinning riverpod_analyzer_utils 1.0.0-dev.10, which
+  # needs ^12). Providers are therefore written by hand — Riverpod 3's manual
+  # API is first-class and this removes a whole class of build_runner churn.
+
+flutter:
+  uses-material-design: true
