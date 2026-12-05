@@ -135,9 +135,7 @@ class _CameraScreenState extends ConsumerState<CameraScreen>
     final _ExitChoice? choice = await showDialog<_ExitChoice>(
       context: context,
       builder: (BuildContext context) => AlertDialog(
-        title: Text(
-          'Discard $pageCount page${pageCount == 1 ? '' : 's'}?',
-        ),
+        title: Text('Discard $pageCount page${pageCount == 1 ? '' : 's'}?'),
         content: const Text(
           'Leaving now deletes what you have captured. Review keeps the '
           'pages and opens the editor.',
@@ -177,7 +175,9 @@ class _CameraScreenState extends ConsumerState<CameraScreen>
   }
 
   Future<void> _capture() async {
-    final String? path = await ref.read(cameraSessionProvider.notifier).capture();
+    final String? path = await ref
+        .read(cameraSessionProvider.notifier)
+        .capture();
     if (path == null || !mounted) {
       return;
     }
@@ -197,10 +197,7 @@ class _CameraScreenState extends ConsumerState<CameraScreen>
 
     final String? replaceId = widget.replacePageId;
     if (replaceId != null) {
-      await controller.replacePage(
-        pageId: replaceId,
-        temporaryImagePath: path,
-      );
+      await controller.replacePage(pageId: replaceId, temporaryImagePath: path);
       if (mounted) {
         Navigator.of(context).pop(true);
       }
@@ -216,9 +213,7 @@ class _CameraScreenState extends ConsumerState<CameraScreen>
     // correction, so skipping the crop would hand the user an uncorrected
     // photo and quietly make the scan worse than a plain camera shot.
     await Navigator.of(context).push<void>(
-      MaterialPageRoute<void>(
-        builder: (_) => CropScreen(pageId: page.id),
-      ),
+      MaterialPageRoute<void>(builder: (_) => CropScreen(pageId: page.id)),
     );
   }
 
@@ -303,7 +298,7 @@ class _CameraScreenState extends ConsumerState<CameraScreen>
           const ColoredBox(color: Colors.black),
 
         if (camera.isReady)
-          const CameraOverlay(hint: 'Fit the document inside the guides'),
+          const CameraOverlay(hint: 'Line the paper up inside the frame'),
 
         // Capture flash.
         IgnorePointer(

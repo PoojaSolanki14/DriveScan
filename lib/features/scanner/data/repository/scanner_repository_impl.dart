@@ -128,11 +128,7 @@ class ScannerRepositoryImpl implements ScannerRepository {
       await _sessionService.deleteFile(temporaryImagePath);
     }
 
-    return ScanPage(
-      id: id,
-      sourcePath: adopted,
-      capturedAt: DateTime.now(),
-    );
+    return ScanPage(id: id, sourcePath: adopted, capturedAt: DateTime.now());
   }
 
   @override
@@ -310,11 +306,7 @@ class ScannerRepositoryImpl implements ScannerRepository {
         <TypedData>[rgba],
       );
       final Uint8List jpeg = await Isolate.run(
-        () => _encodeRgbaAsJpeg(
-          pixels: pixels,
-          width: width,
-          height: height,
-        ),
+        () => _encodeRgbaAsJpeg(pixels: pixels, width: width, height: height),
       );
 
       final String transcoded = await _sessionService.writeDerivedFile(

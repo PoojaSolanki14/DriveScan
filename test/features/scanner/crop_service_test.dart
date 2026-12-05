@@ -14,8 +14,13 @@ Uint8List _positionEncodedImage({int size = 200}) {
   final img.Image image = img.Image(width: size, height: size);
   for (int y = 0; y < size; y++) {
     for (int x = 0; x < size; x++) {
-      image.setPixelRgb(x, y, (x * 255 / (size - 1)).round(),
-          (y * 255 / (size - 1)).round(), 0);
+      image.setPixelRgb(
+        x,
+        y,
+        (x * 255 / (size - 1)).round(),
+        (y * 255 / (size - 1)).round(),
+        0,
+      );
     }
   }
   return Uint8List.fromList(img.encodeJpg(image));
@@ -99,10 +104,7 @@ void main() {
       // from. This is the check that fails under an affine approximation.
       expect(output.getPixel(2, 2).r, closeTo(0.3 * 255, 20));
       expect(output.getPixel(output.width - 3, 2).r, closeTo(0.7 * 255, 20));
-      expect(
-        output.getPixel(2, output.height - 3).r,
-        closeTo(0.1 * 255, 20),
-      );
+      expect(output.getPixel(2, output.height - 3).r, closeTo(0.1 * 255, 20));
       expect(
         output.getPixel(output.width - 3, output.height - 3).r,
         closeTo(0.9 * 255, 20),
@@ -123,25 +125,27 @@ void main() {
       expect(output.height, lessThanOrEqualTo(CropService.maxOutputDimension));
     });
 
-    test('rejects a self-intersecting quad rather than emitting a bow-tie',
-        () async {
-      // topRight and topLeft swapped: the classic result of dragging one
-      // handle past another.
-      const CropPoints crossed = CropPoints(
-        topLeft: NormalizedPoint(x: 0.9, y: 0.1),
-        topRight: NormalizedPoint(x: 0.1, y: 0.1),
-        bottomRight: NormalizedPoint(x: 0.9, y: 0.9),
-        bottomLeft: NormalizedPoint(x: 0.1, y: 0.9),
-      );
+    test(
+      'rejects a self-intersecting quad rather than emitting a bow-tie',
+      () async {
+        // topRight and topLeft swapped: the classic result of dragging one
+        // handle past another.
+        const CropPoints crossed = CropPoints(
+          topLeft: NormalizedPoint(x: 0.9, y: 0.1),
+          topRight: NormalizedPoint(x: 0.1, y: 0.1),
+          bottomRight: NormalizedPoint(x: 0.9, y: 0.9),
+          bottomLeft: NormalizedPoint(x: 0.1, y: 0.9),
+        );
 
-      expect(
-        () => service.warpToRectangle(
-          imageBytes: _positionEncodedImage(),
-          points: crossed,
-        ),
-        throwsA(isA<ImageProcessingException>()),
-      );
-    });
+        expect(
+          () => service.warpToRectangle(
+            imageBytes: _positionEncodedImage(),
+            points: crossed,
+          ),
+          throwsA(isA<ImageProcessingException>()),
+        );
+      },
+    );
 
     test('rejects undecodable bytes', () async {
       expect(
@@ -182,7 +186,8 @@ void main() {
       // where atan2 wraps from -π to +π and the old sort flipped the output.
       CropPoints rotatedSquare(double degrees) {
         NormalizedPoint corner(double offsetDegrees) {
-          final double radians = (180 + degrees + offsetDegrees) * math.pi / 180;
+          final double radians =
+              (180 + degrees + offsetDegrees) * math.pi / 180;
           return NormalizedPoint(
             x: 0.5 + 0.4 * math.cos(radians),
             y: 0.5 + 0.4 * math.sin(radians),
@@ -237,7 +242,15 @@ void main() {
       });
 
       test('output is always a clockwise permutation of the input', () {
-        for (final double degrees in <double>[-3, -0.5, -1e-7, 0, 1e-7, 0.5, 3]) {
+        for (final double degrees in <double>[
+          -3,
+          -0.5,
+          -1e-7,
+          0,
+          1e-7,
+          0.5,
+          3,
+        ]) {
           final CropPoints square = rotatedSquare(degrees);
           final CropPoints scrambled = CropPoints(
             topLeft: square.bottomRight,

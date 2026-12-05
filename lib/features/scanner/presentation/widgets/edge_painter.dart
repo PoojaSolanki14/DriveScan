@@ -97,11 +97,7 @@ class EdgePainter extends CustomPainter {
       final bool active = i == activeCornerIndex;
       final double radius = active ? handleRadius * 1.45 : handleRadius;
 
-      canvas.drawCircle(
-        corners[i],
-        radius,
-        Paint()..color = handleFillColor,
-      );
+      canvas.drawCircle(corners[i], radius, Paint()..color = handleFillColor);
       canvas.drawCircle(
         corners[i],
         radius,

@@ -205,8 +205,8 @@ Future<Uint8List> _buildInIsolate(PdfBuildRequest request) async {
     author: request.author,
     subject: request.subject,
     keywords: request.keywords,
-    creator: 'DriveScan',
-    producer: 'DriveScan',
+    creator: 'Drive Scan',
+    producer: 'Drive Scan',
   );
 
   final PdfFont? watermarkFont =

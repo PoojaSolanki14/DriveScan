@@ -60,10 +60,8 @@ class _CaptureButtonState extends State<CaptureButton>
         behavior: HitTestBehavior.opaque,
         child: AnimatedBuilder(
           animation: _controller,
-          builder: (BuildContext context, Widget? child) => Transform.scale(
-            scale: 1 - _controller.value,
-            child: child,
-          ),
+          builder: (BuildContext context, Widget? child) =>
+              Transform.scale(scale: 1 - _controller.value, child: child),
           child: SizedBox(
             width: CaptureButton.diameter,
             height: CaptureButton.diameter,

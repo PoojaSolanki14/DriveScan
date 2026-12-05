@@ -106,10 +106,14 @@ Uint8List _warpInIsolate(
 
   // Destination corners, in the same clockwise order as CropPoints.corners.
   final List<double> dst = <double>[
-    0, 0,
-    outWidth - 1, 0,
-    outWidth - 1, outHeight - 1,
-    0, outHeight - 1,
+    0,
+    0,
+    outWidth - 1,
+    0,
+    outWidth - 1,
+    outHeight - 1,
+    0,
+    outHeight - 1,
   ];
 
   final List<double>? h = _solveHomography(dst, src);
@@ -120,10 +124,7 @@ Uint8List _warpInIsolate(
     );
   }
 
-  final img.Image out = img.Image(
-    width: outWidth,
-    height: outHeight,
-  );
+  final img.Image out = img.Image(width: outWidth, height: outHeight);
 
   final int maxX = source.width - 1;
   final int maxY = source.height - 1;

@@ -13,11 +13,14 @@ void main() {
       expect(user.greetingName, 'Pooja');
     });
 
-    test('falls back to the email local part when there is no display name', () {
-      const AppUser user = AppUser(id: 'u1', email: 'pooja@example.com');
+    test(
+      'falls back to the email local part when there is no display name',
+      () {
+        const AppUser user = AppUser(id: 'u1', email: 'pooja@example.com');
 
-      expect(user.greetingName, 'pooja');
-    });
+        expect(user.greetingName, 'pooja');
+      },
+    );
 
     test('falls back when the display name is blank', () {
       // Google returns an empty string rather than null for some accounts.

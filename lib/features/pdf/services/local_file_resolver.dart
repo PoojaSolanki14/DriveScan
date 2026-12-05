@@ -15,26 +15,36 @@ import 'package:path_provider/path_provider.dart';
 /// device" for a document that is perfectly fine. Routing through here keeps
 /// that assumption in one place:
 ///
-///  * local files resolve to their own path, with no copy;
+///  * local files resolve to their own path, with no copy — unless they are
+///    encrypted at rest, in which case the receiving app needs a plain copy;
 ///  * anything else is read through its [StorageProvider] and written to the
 ///    temp directory under its display name, which is also what the receiving
 ///    app shows the user.
 ///
-/// Temp copies are left for the OS to reclaim: the receiving app may read the
-/// file long after the share sheet closes, so deleting it eagerly would break
-/// the share.
+/// Temp copies cannot be deleted when the share sheet closes — the receiving
+/// app may read the file long after — so [purgeSharedCopies] removes them on
+/// the next launch instead. That bounds how long a decrypted copy of an
+/// encrypted document lives outside the vault.
 class LocalFileResolver {
   LocalFileResolver({
     required this._storage,
+    this._local,
     Future<Directory> Function()? tempDirectory,
   }) : _tempDirectory = tempDirectory ?? getTemporaryDirectory;
 
   final StorageProvider _storage;
+  final LocalStorageProvider? _local;
   final Future<Directory> Function() _tempDirectory;
+
+  static const String _sharedFolder = 'shared';
 
   Future<String> pathFor(StoredFile file) async {
     if (file.providerId == LocalStorageProvider.providerIdentifier) {
-      return file.id;
+      final LocalStorageProvider? local = _local;
+      if (local == null || !local.encryptsAtRest) {
+        return file.id;
+      }
+      return _writeTempCopy(file, await local.read(file));
     }
 
     if (file.providerId != _storage.id) {
@@ -46,13 +56,35 @@ class LocalFileResolver {
       );
     }
 
-    final Uint8List bytes = await _storage.read(file);
+    return _writeTempCopy(file, await _storage.read(file));
+  }
+
+  /// Deletes every copy made for sharing. Called once at startup.
+  Future<void> purgeSharedCopies() async {
+    try {
+      final Directory dir = Directory(
+        '${(await _tempDirectory()).path}${Platform.pathSeparator}$_sharedFolder',
+      );
+      if (dir.existsSync()) {
+        await dir.delete(recursive: true);
+      }
+    } on FileSystemException {
+      // A file still open by another app; the next launch will retry.
+    }
+  }
+
+  Future<String> _writeTempCopy(StoredFile file, Uint8List bytes) async {
     final Directory base = await _tempDirectory();
     // A per-file subdirectory keeps the user-facing name intact while
-    // avoiding collisions between two documents with the same name.
+    // avoiding collisions between two documents with the same name. The
+    // directory is a hash of the id rather than the sanitised id itself: a
+    // local id is a full path, and sanitising then truncating it to a legal
+    // filename kept only the first 120 characters — two documents whose
+    // paths differ only beyond that point mapped to the same directory and
+    // overwrote each other's copy.
     final Directory dir = Directory(
-      '${base.path}${Platform.pathSeparator}shared'
-      '${Platform.pathSeparator}${sanitiseFileName(file.id)}',
+      '${base.path}${Platform.pathSeparator}$_sharedFolder'
+      '${Platform.pathSeparator}${_hashId(file.id)}',
     );
     await dir.create(recursive: true);
 
@@ -62,9 +94,27 @@ class LocalFileResolver {
     await local.writeAsBytes(bytes, flush: true);
     return local.path;
   }
+
+  /// 64-bit FNV-1a of [id], as 16 hex characters.
+  ///
+  /// Not cryptographic and does not need to be: it only has to be
+  /// deterministic and short enough for a directory name, with collisions
+  /// vanishingly unlikely across the handful of documents shared between two
+  /// launches.
+  static String _hashId(String id) {
+    int hash = 0xcbf29ce484222325;
+    for (final int unit in id.codeUnits) {
+      hash ^= unit;
+      hash *= 0x100000001b3;
+    }
+    return hash.toUnsigned(64).toRadixString(16).padLeft(16, '0');
+  }
 }
 
 final Provider<LocalFileResolver> localFileResolverProvider =
     Provider<LocalFileResolver>(
-      (Ref ref) => LocalFileResolver(storage: ref.watch(activeStorageProvider)),
+      (Ref ref) => LocalFileResolver(
+        storage: ref.watch(activeStorageProvider),
+        local: ref.watch(localStorageProvider),
+      ),
     );

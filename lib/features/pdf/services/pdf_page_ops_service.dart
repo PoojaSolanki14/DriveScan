@@ -60,7 +60,9 @@ class PdfPageOpsService {
       }
 
       final Uint8List bytes = await target.encodePdf();
-      AppLogger.i('Merged ${documents.length} documents into ${bytes.length} bytes');
+      AppLogger.i(
+        'Merged ${documents.length} documents into ${bytes.length} bytes',
+      );
       return bytes;
     } on AppException {
       rethrow;

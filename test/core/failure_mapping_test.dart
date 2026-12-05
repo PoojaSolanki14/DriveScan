@@ -103,5 +103,27 @@ void main() {
       expect(failure, isA<UnexpectedFailure>());
       expect(failure.message, isNotEmpty);
     });
+
+    test('gives each document filesystem failure its own copy', () {
+      // A failed save used to surface as "That image couldn't be processed",
+      // which sent users back to the scanner for a storage problem.
+      const Map<String, String> expected = <String, String>{
+        'save_failed': 'saved',
+        'open_failed': 'opened',
+        'rename_failed': 'renamed',
+        'move_failed': 'moved',
+        'delete_failed': 'deleted',
+        'folder_create_failed': 'folder',
+        'folder_delete_failed': 'folder',
+      };
+      for (final MapEntry<String, String> entry in expected.entries) {
+        final Failure failure = mapExceptionToFailure(
+          StorageException('Could not do it', code: entry.key),
+        );
+        expect(failure.message, contains(entry.value), reason: entry.key);
+        expect(failure.message, isNot(contains('image')), reason: entry.key);
+        expect(failure.message, isNot(contains('settings')), reason: entry.key);
+      }
+    });
   });
 }

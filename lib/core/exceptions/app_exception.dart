@@ -68,7 +68,12 @@ final class NetworkException extends AppException {
   });
 }
 
-/// Reading from or writing to secure storage failed.
+/// Local storage failed: secure preferences, the document vault's key, or a
+/// filesystem operation on a saved document or folder.
+///
+/// [code] names what did not happen (`save_failed`, `open_failed`,
+/// `folder_exists`, `decrypt_failed`, …) and selects the user copy; a null
+/// code means the secure preferences store.
 final class StorageException extends AppException {
   const StorageException(
     super.message, {
@@ -148,9 +153,8 @@ final class ImageProcessingException extends AppException {
 
 /// The device has no room left to write a capture.
 final class StorageFullException extends AppException {
-  const StorageFullException([
-    super.message = 'No space left on device',
-  ]) : super(code: 'ENOSPC');
+  const StorageFullException([super.message = 'No space left on device'])
+    : super(code: 'ENOSPC');
 }
 
 /// Importing from the gallery failed or produced an unreadable file.

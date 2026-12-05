@@ -31,6 +31,15 @@ class _PdfPageEditorScreenState extends ConsumerState<PdfPageEditorScreen> {
   /// animation and each row's element state jumped to the wrong page.
   List<_PageEntry> _order = <_PageEntry>[];
   int _nextEntryId = 0;
+
+  /// Page count read from the file itself when the screen opened.
+  ///
+  /// The dirty check compares against this rather than
+  /// `document.metadata.pageCount`: a document opened from the library is
+  /// built from a bare file listing and carries a page count of zero, which
+  /// made every such document look edited the moment it opened — "Done" was
+  /// enabled and the "tap Done to save" hint showed before any change.
+  int _loadedCount = 0;
   bool _isLoading = true;
   bool _isSaving = false;
   Failure? _failure;
@@ -47,7 +56,7 @@ class _PdfPageEditorScreenState extends ConsumerState<PdfPageEditorScreen> {
       List<int>.of(_order.map((_PageEntry e) => e.pageNumber));
 
   bool get _isDirty {
-    if (_order.length != widget.document.metadata.pageCount) {
+    if (_order.length != _loadedCount) {
       return true;
     }
     for (int i = 0; i < _order.length; i++) {
@@ -71,6 +80,7 @@ class _PdfPageEditorScreenState extends ConsumerState<PdfPageEditorScreen> {
           .pageCountOf(widget.document);
       if (mounted) {
         setState(() {
+          _loadedCount = count;
           _order = List<_PageEntry>.generate(count, (int i) => _entry(i + 1));
           _isLoading = false;
         });

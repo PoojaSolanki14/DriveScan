@@ -96,8 +96,9 @@ class ScannerSessionService {
     // always done from the untouched source, so an old derived file has no
     // remaining value and fifty pages re-cropped twice would otherwise be a
     // few hundred megabytes of dead weight.
-    final String stamp = DateTime.now().microsecondsSinceEpoch
-        .toRadixString(36);
+    final String stamp = DateTime.now().microsecondsSinceEpoch.toRadixString(
+      36,
+    );
     final String target =
         '$sessionDirectoryPath${Platform.pathSeparator}'
         '${pageId}_${suffix}_$stamp.jpg';
@@ -160,7 +161,9 @@ class ScannerSessionService {
         if (entity is! Directory) {
           continue;
         }
-        final String name = entity.uri.pathSegments.where((String s) => s.isNotEmpty).last;
+        final String name = entity.uri.pathSegments
+            .where((String s) => s.isNotEmpty)
+            .last;
         if (name == exceptSessionId) {
           continue;
         }

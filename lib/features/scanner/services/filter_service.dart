@@ -290,8 +290,7 @@ int _otsuThreshold(img.Image grayscaleImage) {
     final double meanBackground = sumBackground / weightBackground;
     final double meanForeground = (sum - sumBackground) / weightForeground;
     final double delta = meanBackground - meanForeground;
-    final double variance =
-        weightBackground * weightForeground * delta * delta;
+    final double variance = weightBackground * weightForeground * delta * delta;
 
     if (variance > maxVariance) {
       maxVariance = variance;

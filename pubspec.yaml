@@ -39,7 +39,6 @@ dependencies:
   url_launcher: ^6.3.2
 
   # --- UI ---------------------------------------------------------------------
-  dynamic_color: ^1.8.1 # Material You wallpaper palette, Android 12+
   google_fonts: ^8.2.0
   cupertino_icons: ^1.0.8
   # Renders the official Google "G" from vector data rather than a bitmap.
@@ -97,6 +96,8 @@ dependencies:
   # --- Diagnostics ------------------------------------------------------------
   logger: ^2.7.0
   intl: ^0.20.3
+  cryptography: ^2.9.0
+  cryptography_flutter: ^2.3.4
 
 dev_dependencies:
   flutter_test:

@@ -208,11 +208,10 @@ class CameraService {
 ///
 /// Kept alive by [cameraSessionProvider], which watches it; widgets read it
 /// only while that provider is alive.
-final Provider<CameraService> cameraServiceProvider = Provider<CameraService>(
-  (Ref ref) {
-    final CameraService service = CameraService();
-    ref.onDispose(() => unawaited(service.dispose()));
-    return service;
-  },
-  isAutoDispose: true,
-);
+final Provider<CameraService> cameraServiceProvider = Provider<CameraService>((
+  Ref ref,
+) {
+  final CameraService service = CameraService();
+  ref.onDispose(() => unawaited(service.dispose()));
+  return service;
+}, isAutoDispose: true);

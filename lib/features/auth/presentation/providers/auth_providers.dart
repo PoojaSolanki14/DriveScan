@@ -22,14 +22,15 @@ final Provider<FirebaseAuthDataSource> firebaseAuthDataSourceProvider =
 final Provider<GoogleAuthDataSource> googleAuthDataSourceProvider =
     Provider<GoogleAuthDataSource>((Ref ref) => GoogleAuthDataSource());
 
-final Provider<AuthRepository> authRepositoryProvider = Provider<AuthRepository>(
-  (Ref ref) => AuthRepositoryImpl(
-    firebaseAuth: ref.watch(firebaseAuthDataSourceProvider),
-    googleAuth: ref.watch(googleAuthDataSourceProvider),
-    connectivity: ref.watch(connectivityServiceProvider),
-    secureStorage: ref.watch(secureStorageServiceProvider),
-  ),
-);
+final Provider<AuthRepository> authRepositoryProvider =
+    Provider<AuthRepository>(
+      (Ref ref) => AuthRepositoryImpl(
+        firebaseAuth: ref.watch(firebaseAuthDataSourceProvider),
+        googleAuth: ref.watch(googleAuthDataSourceProvider),
+        connectivity: ref.watch(connectivityServiceProvider),
+        secureStorage: ref.watch(secureStorageServiceProvider),
+      ),
+    );
 
 // -----------------------------------------------------------------------------
 // Use cases
@@ -122,7 +123,14 @@ final FutureProvider<void> appStartupProvider = FutureProvider<void>((
   final Stopwatch clock = Stopwatch()..start();
 
   try {
-    final AppUser? user = await ref.read(authStateProvider.future);
+    // `listen`, not `read`: during the splash nothing else subscribes to the
+    // auth stream (the router short-circuits on `starting`), and Riverpod
+    // pauses an unlistened provider — so a plain `read(...future)` never
+    // completed and the app sat on the splash forever. `listen` keeps the
+    // stream live without rebuilding startup on later auth changes.
+    final AppUser? user = await ref
+        .listen<Future<AppUser?>>(authStateProvider.future, (_, _) {})
+        .read();
     if (user == null) {
       await ref.read(restoreSessionProvider)();
     }

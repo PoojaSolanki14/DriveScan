@@ -14,9 +14,8 @@ class ConnectivityService {
 
   final Connectivity _connectivity;
 
-  Stream<bool> onConnectivityChanged() => _connectivity.onConnectivityChanged
-      .map(_isConnected)
-      .distinct();
+  Stream<bool> onConnectivityChanged() =>
+      _connectivity.onConnectivityChanged.map(_isConnected).distinct();
 
   Future<bool> hasConnection() async {
     try {

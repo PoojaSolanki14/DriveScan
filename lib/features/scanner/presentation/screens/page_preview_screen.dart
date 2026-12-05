@@ -99,9 +99,7 @@ class _ZoomablePage extends ConsumerWidget {
       AsyncError<File>() => const Center(
         child: Icon(Icons.broken_image_outlined, color: Colors.white54),
       ),
-      _ => const Center(
-        child: CircularProgressIndicator(color: Colors.white),
-      ),
+      _ => const Center(child: CircularProgressIndicator(color: Colors.white)),
     };
   }
 }

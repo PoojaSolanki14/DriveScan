@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:drivescan/core/errors/failure.dart';
+import 'package:drivescan/core/widgets/action_sheet.dart';
 import 'package:drivescan/features/documents/presentation/providers/documents_providers.dart';
 import 'package:drivescan/features/pdf/domain/entities/pdf_document_model.dart';
 import 'package:drivescan/features/pdf/presentation/providers/pdf_providers.dart';
@@ -12,12 +13,16 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:pdfrx/pdfrx.dart';
 
-/// Views a finished PDF, with the actions that get it out of the app.
+/// Reads a finished PDF, with the ways of getting it out of the app along
+/// the bottom.
 ///
 /// Rendering is pdfrx (PDFium), which brings pinch and double-tap zoom, text
 /// selection and search for free. The alternative viewers were
 /// `flutter_pdfview` — Android/iOS only, view-only — and Syncfusion, which is
 /// not free for commercial use past $1M revenue or five developers.
+///
+/// Share, Google Drive and Print are always visible as labelled buttons;
+/// a popup menu hid them behind three dots that most people never tapped.
 class PdfPreviewScreen extends ConsumerStatefulWidget {
   const PdfPreviewScreen({required this.document, super.key});
 
@@ -49,11 +54,7 @@ class _PdfPreviewScreenState extends ConsumerState<PdfPreviewScreen> {
           .pathFor(_document.file);
       await ref
           .read(shareServiceProvider)
-          .shareFile(
-            filePath: path,
-            subject: _document.name,
-            origin: origin,
-          );
+          .shareFile(filePath: path, subject: _document.name, origin: origin);
     } on Object catch (error) {
       _reportFailure(mapExceptionToFailure(error));
     }
@@ -70,9 +71,7 @@ class _PdfPreviewScreenState extends ConsumerState<PdfPreviewScreen> {
       _reportFailure(failure);
     } else if (ref.read(driveUploadProvider)[_document.file.id] ==
         DriveUploadStatus.done) {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(const SnackBar(content: Text('Saved to Google Drive')));
+      showToast(context, 'Saved to Google Drive');
     }
   }
 
@@ -113,22 +112,45 @@ class _PdfPreviewScreenState extends ConsumerState<PdfPreviewScreen> {
       // The file changed underneath the viewer; without an explicit reload it
       // keeps showing the pages it already rasterised.
       ref.invalidate(documentBytesProvider(updated));
+      showToast(context, 'Pages updated');
     }
   }
+
+  Future<void> _more() => showActionSheet(
+    context,
+    title: _document.name,
+    actions: <SheetAction>[
+      SheetAction(
+        icon: Icons.auto_awesome_motion_outlined,
+        label: 'Edit pages',
+        description: 'Reorder, remove or copy pages of this PDF.',
+        onTap: _editPages,
+      ),
+      SheetAction(
+        icon: Icons.open_in_new_rounded,
+        label: 'Open in another app',
+        description: 'Use a different PDF reader on this phone.',
+        onTap: _openWith,
+      ),
+    ],
+  );
 
   void _reportFailure(Failure failure) {
     if (!mounted || failure.message.isEmpty) {
       return;
     }
-    ScaffoldMessenger.of(
-      context,
-    ).showSnackBar(SnackBar(content: Text(failure.message)));
+    showToast(context, failure.message);
   }
 
   @override
   Widget build(BuildContext context) {
     final AsyncValue<Uint8List> bytes = ref.watch(
       documentBytesProvider(_document),
+    );
+    final DriveUploadStatus? drive = ref.watch(
+      driveUploadProvider.select(
+        (Map<String, DriveUploadStatus> s) => s[_document.file.id],
+      ),
     );
 
     return Scaffold(
@@ -141,70 +163,10 @@ class _PdfPreviewScreenState extends ConsumerState<PdfPreviewScreen> {
                   ? Icons.grid_view_rounded
                   : Icons.grid_view_outlined,
             ),
-            tooltip: 'Page thumbnails',
-            onPressed: () =>
-                setState(() => _showThumbnails = !_showThumbnails),
+            tooltip: _showThumbnails ? 'Hide page list' : 'Show page list',
+            onPressed: () => setState(() => _showThumbnails = !_showThumbnails),
           ),
-          PopupMenuButton<_PreviewAction>(
-            tooltip: 'More actions',
-            onSelected: (_PreviewAction action) async {
-              switch (action) {
-                case _PreviewAction.saveToDrive:
-                  await _saveToDrive();
-                case _PreviewAction.share:
-                  await _share();
-                case _PreviewAction.print:
-                  await _print();
-                case _PreviewAction.openWith:
-                  await _openWith();
-                case _PreviewAction.editPages:
-                  await _editPages();
-              }
-            },
-            itemBuilder: (_) => const <PopupMenuEntry<_PreviewAction>>[
-              PopupMenuItem<_PreviewAction>(
-                value: _PreviewAction.saveToDrive,
-                child: ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  leading: Icon(Icons.add_to_drive_outlined),
-                  title: Text('Save to Google Drive'),
-                ),
-              ),
-              PopupMenuItem<_PreviewAction>(
-                value: _PreviewAction.share,
-                child: ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  leading: Icon(Icons.share_outlined),
-                  title: Text('Share'),
-                ),
-              ),
-              PopupMenuItem<_PreviewAction>(
-                value: _PreviewAction.print,
-                child: ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  leading: Icon(Icons.print_outlined),
-                  title: Text('Print'),
-                ),
-              ),
-              PopupMenuItem<_PreviewAction>(
-                value: _PreviewAction.openWith,
-                child: ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  leading: Icon(Icons.open_in_new_rounded),
-                  title: Text('Open with…'),
-                ),
-              ),
-              PopupMenuDivider(),
-              PopupMenuItem<_PreviewAction>(
-                value: _PreviewAction.editPages,
-                child: ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  leading: Icon(Icons.auto_awesome_motion_outlined),
-                  title: Text('Edit pages'),
-                ),
-              ),
-            ],
-          ),
+          const SizedBox(width: 4),
         ],
         bottom: PreferredSize(
           preferredSize: const Size.fromHeight(28),
@@ -264,16 +226,170 @@ class _PdfPreviewScreenState extends ConsumerState<PdfPreviewScreen> {
         ),
         _ => const Center(child: CircularProgressIndicator()),
       },
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: _share,
-        icon: const Icon(Icons.share_outlined),
-        label: const Text('Share'),
+      bottomNavigationBar: _ActionBar(
+        driveStatus: drive,
+        onShare: _share,
+        onDrive: _saveToDrive,
+        onPrint: _print,
+        onMore: _more,
       ),
     );
   }
 }
 
-enum _PreviewAction { saveToDrive, share, print, openWith, editPages }
+/// Four big, labelled buttons along the bottom.
+class _ActionBar extends StatelessWidget {
+  const _ActionBar({
+    required this.driveStatus,
+    required this.onShare,
+    required this.onDrive,
+    required this.onPrint,
+    required this.onMore,
+  });
+
+  final DriveUploadStatus? driveStatus;
+  final VoidCallback onShare;
+  final VoidCallback onDrive;
+  final VoidCallback onPrint;
+  final VoidCallback onMore;
+
+  @override
+  Widget build(BuildContext context) {
+    final ColorScheme scheme = Theme.of(context).colorScheme;
+
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: scheme.surfaceContainerLow,
+        border: Border(top: BorderSide(color: scheme.outlineVariant)),
+      ),
+      child: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+          child: Row(
+            children: <Widget>[
+              Expanded(
+                child: _ActionButton(
+                  icon: Icons.ios_share_rounded,
+                  label: 'Share',
+                  emphasised: true,
+                  onTap: onShare,
+                ),
+              ),
+              Expanded(
+                child: switch (driveStatus) {
+                  DriveUploadStatus.uploading => const _ActionButton(
+                    icon: Icons.cloud_upload_outlined,
+                    label: 'Saving…',
+                    busy: true,
+                    onTap: null,
+                  ),
+                  DriveUploadStatus.done => const _ActionButton(
+                    icon: Icons.cloud_done_rounded,
+                    label: 'In Drive',
+                    onTap: null,
+                  ),
+                  null => _ActionButton(
+                    icon: Icons.add_to_drive_rounded,
+                    label: 'Drive',
+                    onTap: onDrive,
+                  ),
+                },
+              ),
+              Expanded(
+                child: _ActionButton(
+                  icon: Icons.print_outlined,
+                  label: 'Print',
+                  onTap: onPrint,
+                ),
+              ),
+              Expanded(
+                child: _ActionButton(
+                  icon: Icons.more_horiz_rounded,
+                  label: 'More',
+                  onTap: onMore,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _ActionButton extends StatelessWidget {
+  const _ActionButton({
+    required this.icon,
+    required this.label,
+    required this.onTap,
+    this.emphasised = false,
+    this.busy = false,
+  });
+
+  final IconData icon;
+  final String label;
+  final VoidCallback? onTap;
+  final bool emphasised;
+  final bool busy;
+
+  @override
+  Widget build(BuildContext context) {
+    final ThemeData theme = Theme.of(context);
+    final ColorScheme scheme = theme.colorScheme;
+    final Color color = onTap == null && !busy
+        ? scheme.onSurfaceVariant
+        : emphasised
+        ? scheme.primary
+        : scheme.onSurface;
+
+    return Semantics(
+      button: true,
+      enabled: onTap != null,
+      label: label,
+      excludeSemantics: true,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(14),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 8),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: <Widget>[
+              Container(
+                width: 40,
+                height: 40,
+                decoration: BoxDecoration(
+                  color: emphasised
+                      ? scheme.primaryContainer
+                      : scheme.surfaceContainerHighest,
+                  borderRadius: BorderRadius.circular(13),
+                ),
+                alignment: Alignment.center,
+                child: busy
+                    ? SizedBox.square(
+                        dimension: 18,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: color,
+                        ),
+                      )
+                    : Icon(icon, size: 22, color: color),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                label,
+                style: theme.textTheme.labelSmall?.copyWith(
+                  color: color,
+                  fontWeight: emphasised ? FontWeight.w700 : FontWeight.w500,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
 
 class _ThumbnailSidebar extends StatelessWidget {
   const _ThumbnailSidebar({
@@ -307,16 +423,17 @@ class _ThumbnailSidebar extends StatelessWidget {
               label: 'Go to page $pageNumber',
               excludeSemantics: true,
               child: InkWell(
-                onTap: () => unawaited(controller.goToPage(
-                  pageNumber: pageNumber,
-                )),
+                onTap: () =>
+                    unawaited(controller.goToPage(pageNumber: pageNumber)),
                 child: AspectRatio(
                   aspectRatio: 1 / 1.414,
                   child: DecoratedBox(
                     decoration: BoxDecoration(
                       color: scheme.surface,
                       border: Border.all(
-                        color: isCurrent ? scheme.primary : scheme.outlineVariant,
+                        color: isCurrent
+                            ? scheme.primary
+                            : scheme.outlineVariant,
                         width: isCurrent ? 2.5 : 1,
                       ),
                       borderRadius: BorderRadius.circular(6),
@@ -324,11 +441,12 @@ class _ThumbnailSidebar extends StatelessWidget {
                     child: Center(
                       child: Text(
                         '$pageNumber',
-                        style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                          color: isCurrent
-                              ? scheme.primary
-                              : scheme.onSurfaceVariant,
-                        ),
+                        style: Theme.of(context).textTheme.titleMedium
+                            ?.copyWith(
+                              color: isCurrent
+                                  ? scheme.primary
+                                  : scheme.onSurfaceVariant,
+                            ),
                       ),
                     ),
                   ),

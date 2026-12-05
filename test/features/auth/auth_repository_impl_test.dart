@@ -118,12 +118,15 @@ void main() {
     expect(storage.cleared, isFalse);
   });
 
-  test('never silently restores a session after an explicit sign-out', () async {
-    await repository.signOut();
+  test(
+    'never silently restores a session after an explicit sign-out',
+    () async {
+      await repository.signOut();
 
-    expect(await repository.restoreSession(), isNull);
-    expect(google.silentAttempts, 0);
-  });
+      expect(await repository.restoreSession(), isNull);
+      expect(google.silentAttempts, 0);
+    },
+  );
 
   test('silently restores when there was no explicit sign-out', () async {
     expect(await repository.restoreSession(), isNotNull);

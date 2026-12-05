@@ -52,10 +52,7 @@ class _FakeAuthRepository implements AuthRepository {
   Future<void> revokeAccess() async {}
 }
 
-Widget _wrap({
-  required _FakeAuthRepository repository,
-  bool isOnline = true,
-}) {
+Widget _wrap({required _FakeAuthRepository repository, bool isOnline = true}) {
   return ProviderScope(
     // `Override` is not exported from flutter_riverpod 3.x, so the list type
     // is left to inference rather than annotated.
@@ -83,7 +80,7 @@ void main() {
     await tester.pumpWidget(_wrap(repository: _FakeAuthRepository()));
     await tester.pump();
 
-    expect(find.text('DriveScan'), findsOneWidget);
+    expect(find.text('Drive Scan'), findsOneWidget);
     expect(find.text('Scan PDFs & Save to Google Drive'), findsOneWidget);
     expect(find.text('Continue with Google'), findsOneWidget);
     expect(find.text('Version 1.0.0 (1)'), findsOneWidget);

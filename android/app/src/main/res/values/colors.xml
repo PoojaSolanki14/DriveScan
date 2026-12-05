@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Brand indigo, matching the first stop of the Flutter splash gradient,
+         so the native launch window hands off to Flutter without a flash. -->
+    <color name="launch_background">#FF4F46E5</color>
+</resources>

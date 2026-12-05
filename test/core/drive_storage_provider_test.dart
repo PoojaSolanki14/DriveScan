@@ -62,6 +62,10 @@ class _FakeDrive {
         'files': _query(request.url.queryParameters['q'] ?? ''),
       });
     }
+    if (request.method == 'GET' && path.startsWith('/drive/v3/files/')) {
+      final Map<String, Object?>? file = files[path.split('/').last];
+      return file == null ? _error(404, 'notFound') : _json(file);
+    }
     if (request.method == 'POST' &&
         (path == '/drive/v3/files' || path == '/upload/drive/v3/files')) {
       final Map<String, Object?> meta = _metadataOf(request);
@@ -302,5 +306,41 @@ void main() {
     final StoredFile file = await drive.write(fileName: 'a.pdf', bytes: pdf);
     await drive.delete(file);
     expect(server.files[file.id]!['trashed'], isTrue);
+  });
+
+  test('re-creates the folder chain after the user trashes it', () async {
+    await drive.write(fileName: 'a.pdf', bytes: pdf, folder: july);
+    final String oldJuly = foldersNamed('July').single['id']! as String;
+
+    // The user tidies up in the Drive app: the whole DriveScan tree goes to
+    // the trash. Drive marks every descendant trashed as well.
+    for (final Map<String, Object?> f in server.files.values) {
+      f['trashed'] = true;
+    }
+
+    final StoredFile second = await drive.write(
+      fileName: 'b.pdf',
+      bytes: pdf,
+      folder: july,
+    );
+
+    final Iterable<Map<String, Object?>> liveJuly = foldersNamed(
+      'July',
+    ).where((Map<String, Object?> f) => f['trashed'] != true);
+    expect(liveJuly, hasLength(1));
+    final String newJuly = liveJuly.single['id']! as String;
+    expect(newJuly, isNot(oldJuly));
+    // The new upload landed in the live folder, not the trashed one.
+    expect(server.files[second.id]!['parents'], <String>[newJuly]);
+  });
+
+  test('a deleted cached folder is also re-created', () async {
+    await drive.write(fileName: 'a.pdf', bytes: pdf, folder: july);
+    server.files.clear();
+
+    await drive.write(fileName: 'b.pdf', bytes: pdf, folder: july);
+
+    expect(foldersNamed('DriveScan'), hasLength(1));
+    expect(foldersNamed('July'), hasLength(1));
   });
 }

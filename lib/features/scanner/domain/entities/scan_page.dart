@@ -101,7 +101,6 @@ abstract class ScanPage with _$ScanPage {
   }
 
   /// Adds quarter turns, wrapping. Accepts negatives for anticlockwise.
-  ScanPage rotatedBy(int quarterTurns) => copyWith(
-    rotationQuarterTurns: (rotationQuarterTurns + quarterTurns) % 4,
-  );
+  ScanPage rotatedBy(int quarterTurns) =>
+      copyWith(rotationQuarterTurns: (rotationQuarterTurns + quarterTurns) % 4);
 }

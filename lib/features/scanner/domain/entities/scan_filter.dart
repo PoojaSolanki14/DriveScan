@@ -33,12 +33,12 @@ enum ScanFilter {
   /// Label shown in the filter carousel.
   String get label => switch (this) {
     ScanFilter.original => 'Original',
-    ScanFilter.magicColor => 'Magic Color',
-    ScanFilter.blackWhite => 'B & W',
-    ScanFilter.grayscale => 'Grayscale',
+    ScanFilter.magicColor => 'Auto',
+    ScanFilter.blackWhite => 'Black & white',
+    ScanFilter.grayscale => 'Gray',
     ScanFilter.photo => 'Photo',
     ScanFilter.receipt => 'Receipt',
-    ScanFilter.highContrast => 'High Contrast',
+    ScanFilter.highContrast => 'Sharper text',
   };
 
   /// Whether the result is single-channel.

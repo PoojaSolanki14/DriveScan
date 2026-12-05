@@ -146,9 +146,9 @@ Failure mapExceptionToFailure(Object error) {
       message: _firebaseAuthCopy(code),
       debugDetail: '[$code] $message',
     ),
-    StorageException(:final message) => UnexpectedFailure(
-      message: 'Could not save your settings on this device.',
-      debugDetail: message,
+    StorageException(:final code, :final message) => UnexpectedFailure(
+      message: _localStorageCopy(code),
+      debugDetail: '[$code] $message',
     ),
     CloudStorageException(:final code, :final message) => StorageFailure(
       message: _cloudStorageCopy(code),
@@ -159,9 +159,9 @@ Failure mapExceptionToFailure(Object error) {
     PermissionDeniedException(:final isPermanentlyDenied, :final message) =>
       PermissionFailure(
         message: isPermanentlyDenied
-            ? 'Camera access is turned off for DriveScan. Enable it in '
+            ? 'Camera access is turned off for Drive Scan. Enable it in '
                   'Settings to scan documents.'
-            : 'DriveScan needs camera access to scan documents.',
+            : 'Drive Scan needs camera access to scan documents.',
         isPermanentlyDenied: isPermanentlyDenied,
         debugDetail: message,
       ),
@@ -201,10 +201,10 @@ String _googleSignInCopy(String? code) => switch (code) {
   'clientConfigurationError' ||
   'missing_server_client_id' ||
   'missing_id_token' =>
-    "Google sign-in isn't set up correctly for this version of DriveScan. "
+    "Google sign-in isn't set up correctly for this version of Drive Scan. "
         'Check for an app update, or contact support if this keeps happening.',
   'uiUnavailable' =>
-    "Google sign-in couldn't open. Return to DriveScan and try again.",
+    "Google sign-in couldn't open. Return to Drive Scan and try again.",
   'userMismatch' =>
     'A different Google account is already signed in. Sign out and try '
         'again.',
@@ -212,9 +212,34 @@ String _googleSignInCopy(String? code) => switch (code) {
   _ => "Google sign-in didn't complete. Please try again.",
 };
 
+/// Codes come from the document vault and the folder operations; no code
+/// means the secure preferences store, which is what this used to assume for
+/// every storage error.
+String _localStorageCopy(String? code) => switch (code) {
+  'decrypt_failed' =>
+    "This document can't be opened. It may be damaged, or it was saved "
+        'before the app data was reset.',
+  'key_unavailable' =>
+    'Your documents are locked right now. Restart the app and try again.',
+  'folder_exists' => 'A folder with that name already exists.',
+  'folder_not_empty' => 'Move or delete the documents in this folder first.',
+  // Filesystem failures from LocalStorageProvider, one code per operation so
+  // the copy can say what did not happen.
+  'save_failed' =>
+    "The document couldn't be saved on this device. Please try again.",
+  'open_failed' =>
+    "The document couldn't be opened. It may have been moved or deleted.",
+  'rename_failed' => "The document couldn't be renamed. Please try again.",
+  'move_failed' => "The document couldn't be moved. Please try again.",
+  'delete_failed' => "The document couldn't be deleted. Please try again.",
+  'folder_create_failed' => "The folder couldn't be created. Please try again.",
+  'folder_delete_failed' => "The folder couldn't be deleted. Please try again.",
+  _ => 'Could not save your settings on this device.',
+};
+
 String _cloudStorageCopy(String? code) => switch (code) {
   'drive_not_connected' || 'drive_unauthorized' =>
-    'DriveScan needs permission to save to your Google Drive. Connect Drive '
+    'Drive Scan needs permission to save to your Google Drive. Connect Drive '
         'and try again.',
   'drive_quota' =>
     'Your Google Drive is full. Free up space in Drive and try again.',

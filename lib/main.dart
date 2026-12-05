@@ -21,7 +21,11 @@ Future<void> main() async {
 
       FlutterError.onError = (FlutterErrorDetails details) {
         FlutterError.presentError(details);
-        AppLogger.e('Flutter framework error', details.exception, details.stack);
+        AppLogger.e(
+          'Flutter framework error',
+          details.exception,
+          details.stack,
+        );
       };
 
       PlatformDispatcher.instance.onError = (Object error, StackTrace stack) {

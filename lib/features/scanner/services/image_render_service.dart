@@ -259,7 +259,9 @@ void _renderInIsolate({
   required int maxDimension,
   required int jpegQuality,
 }) {
-  final img.Image? decoded = img.decodeImage(File(sourcePath).readAsBytesSync());
+  final img.Image? decoded = img.decodeImage(
+    File(sourcePath).readAsBytesSync(),
+  );
   if (decoded == null) {
     throw const ImageProcessingException(
       'Could not decode image',

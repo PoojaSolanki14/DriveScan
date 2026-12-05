@@ -10,8 +10,7 @@ void main() {
   late Directory root;
   late LocalStorageProvider storage;
 
-  Uint8List bytes(String content) =>
-      Uint8List.fromList(content.codeUnits);
+  Uint8List bytes(String content) => Uint8List.fromList(content.codeUnits);
 
   setUp(() {
     root = Directory.systemTemp.createTempSync('drivescan_storage_test');
@@ -121,8 +120,9 @@ void main() {
       expect(file.id, contains('2026'));
       expect(file.id, contains('July'));
       expect(
-        Directory('${root.path}${Platform.pathSeparator}DriveScan')
-            .existsSync(),
+        Directory(
+          '${root.path}${Platform.pathSeparator}DriveScan',
+        ).existsSync(),
         isTrue,
       );
     });

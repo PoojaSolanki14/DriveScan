@@ -116,10 +116,7 @@ class ShareService {
           code: 'missing_file',
         );
       case ResultType.error:
-        throw ImageProcessingException(
-          result.message,
-          code: 'open_failed',
-        );
+        throw ImageProcessingException(result.message, code: 'open_failed');
     }
   }
 }

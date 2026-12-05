@@ -209,8 +209,7 @@ abstract class CropPoints with _$CropPoints {
     for (int shift = 1; shift < 4; shift++) {
       final NormalizedPoint candidate = input[cycle[shift]];
       final NormalizedPoint best = input[cycle[fallbackShift]];
-      final double sumDelta =
-          (candidate.x + candidate.y) - (best.x + best.y);
+      final double sumDelta = (candidate.x + candidate.y) - (best.x + best.y);
       if (sumDelta < -_tieEpsilon ||
           (sumDelta.abs() <= _tieEpsilon && candidate.x < best.x)) {
         fallbackShift = shift;

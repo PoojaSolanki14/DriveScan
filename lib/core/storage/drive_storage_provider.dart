@@ -207,6 +207,44 @@ class DriveStorageProvider implements StorageProvider {
     });
   }
 
+  /// Mirrors a local folder move for a document that was uploaded earlier.
+  ///
+  /// The app only knows a local file's path, not its Drive id, so the copy is
+  /// found by name in the folder it was uploaded to. Best effort by design:
+  /// never prompts, never creates the source folder, and returns false when
+  /// Drive is not connected or the document was never uploaded. [newName]
+  /// covers the local move having appended " (2)" to avoid a collision.
+  Future<bool> moveByName({
+    required String name,
+    required StorageFolder from,
+    required StorageFolder to,
+    String? newName,
+  }) async {
+    if (!await isAvailable()) {
+      return false;
+    }
+    return _guard('move', () async {
+      final drive.DriveApi api = _api();
+      final String? fromId = await _findFolder(api, from);
+      if (fromId == null) {
+        return false;
+      }
+      final drive.File? file = await _findChild(api, fromId, name);
+      if (file == null) {
+        return false;
+      }
+      final String toId = await _ensureFolder(api, to);
+      await api.files.update(
+        drive.File(name: newName != null && newName != name ? newName : null),
+        file.id!,
+        addParents: toId,
+        removeParents: fromId,
+        $fields: 'id',
+      );
+      return true;
+    });
+  }
+
   @override
   Future<void> delete(StoredFile file) {
     // Trash rather than hard-delete: Drive keeps it for 30 days, which is the
@@ -243,6 +281,8 @@ class DriveStorageProvider implements StorageProvider {
   Future<String> _ensureFolder(drive.DriveApi api, StorageFolder folder) async {
     final List<String> path = <String>[_rootFolderName, ...folder.segments];
     String? parentId;
+    await _dropCacheIfTrashed(api, path);
+
     for (int depth = 1; depth <= path.length; depth++) {
       final String key = path.take(depth).join('/');
       final String? cached = _folderIds[key];
@@ -279,6 +319,80 @@ class DriveStorageProvider implements StorageProvider {
       parentId = id;
     }
     return parentId!;
+  }
+
+  /// Confirms the deepest cached folder on [path] still exists and is not in
+  /// the trash; if it is gone, forgets every cached id.
+  ///
+  /// The cache has no other invalidation, and Drive happily accepts a new
+  /// file whose parent is trashed — the upload "succeeds" and the user never
+  /// sees it. One `files.get` per operation is the price of noticing that
+  /// the user tidied up their Drive. A folder inside a trashed folder reports
+  /// `trashed: true` itself, so checking the deepest cached ancestor covers
+  /// the whole chain.
+  Future<void> _dropCacheIfTrashed(
+    drive.DriveApi api,
+    List<String> path,
+  ) async {
+    String? deepest;
+    for (int depth = path.length; depth >= 1; depth--) {
+      deepest = _folderIds[path.take(depth).join('/')];
+      if (deepest != null) {
+        break;
+      }
+    }
+    if (deepest == null) {
+      return;
+    }
+    bool live;
+    try {
+      final drive.File file =
+          await api.files.get(deepest, $fields: 'id,trashed') as drive.File;
+      live = file.trashed != true;
+    } on drive.DetailedApiRequestError catch (error) {
+      if (error.status != 404) {
+        rethrow;
+      }
+      live = false;
+    }
+    if (!live) {
+      AppLogger.i('Drive folder was removed by the user; re-creating it');
+      _folderIds.clear();
+    }
+  }
+
+  /// Like [_ensureFolder], but never creates anything: null when any folder
+  /// on the path does not exist.
+  Future<String?> _findFolder(drive.DriveApi api, StorageFolder folder) async {
+    final List<String> path = <String>[_rootFolderName, ...folder.segments];
+    String? parentId;
+    for (int depth = 1; depth <= path.length; depth++) {
+      final String key = path.take(depth).join('/');
+      final String? cached = _folderIds[key];
+      if (cached != null) {
+        parentId = cached;
+        continue;
+      }
+      final String parentClause = parentId == null
+          ? "'root' in parents"
+          : "'${_escape(parentId)}' in parents";
+      final drive.FileList found = await api.files.list(
+        q:
+            "$parentClause and name = '${_escape(path[depth - 1])}' "
+            "and mimeType = '$_folderMime' and trashed = false "
+            "and appProperties has { key='$_appPropertyKey' and value='1' }",
+        spaces: 'drive',
+        pageSize: 1,
+        $fields: 'files(id)',
+      );
+      final String? id = found.files?.firstOrNull?.id;
+      if (id == null) {
+        return null;
+      }
+      _folderIds[key] = id;
+      parentId = id;
+    }
+    return parentId;
   }
 
   Future<drive.File?> _findChild(

@@ -1,7 +1,9 @@
+import 'package:drivescan/app/app_shell.dart';
 import 'package:drivescan/features/auth/presentation/providers/auth_providers.dart';
 import 'package:drivescan/features/auth/presentation/screens/login_screen.dart';
 import 'package:drivescan/features/documents/presentation/screens/documents_screen.dart';
 import 'package:drivescan/features/home/presentation/screens/home_screen.dart';
+import 'package:drivescan/features/settings/presentation/screens/settings_screen.dart';
 import 'package:drivescan/features/splash/presentation/screens/splash_screen.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -13,7 +15,8 @@ enum AppRoute {
   splash('/splash'),
   login('/login'),
   home('/'),
-  documents('/documents');
+  documents('/documents'),
+  settings('/settings');
 
   const AppRoute(this.path);
 
@@ -38,6 +41,12 @@ final Provider<AppFlowState> appFlowStateProvider = Provider<AppFlowState>((
       : AppFlowState.signedOut;
 });
 
+/// The navigator above the tab shell. Full-screen flows (scanner, PDF
+/// viewer, settings) push here so they cover the bottom bar.
+final GlobalKey<NavigatorState> rootNavigatorKey = GlobalKey<NavigatorState>(
+  debugLabel: 'root',
+);
+
 final Provider<GoRouter> routerProvider = Provider<GoRouter>((Ref ref) {
   // GoRouter takes a Listenable, not a provider. This bridges the two: the
   // notifier is what wakes the router, while `redirect` still reads the
@@ -53,6 +62,7 @@ final Provider<GoRouter> routerProvider = Provider<GoRouter>((Ref ref) {
   );
 
   return GoRouter(
+    navigatorKey: rootNavigatorKey,
     initialLocation: AppRoute.splash.path,
     refreshListenable: refresh,
     debugLogDiagnostics: kDebugMode,
@@ -67,15 +77,46 @@ final Provider<GoRouter> routerProvider = Provider<GoRouter>((Ref ref) {
         name: AppRoute.login.name,
         builder: (_, _) => const LoginScreen(),
       ),
+      // Settings is not a tab. Someone who only wants to scan should see two
+      // destinations and one big button, not three tabs; account, theme and
+      // sign-out live behind the profile picture, which is where every
+      // Google app puts them.
       GoRoute(
-        path: AppRoute.home.path,
-        name: AppRoute.home.name,
-        builder: (_, _) => const HomeScreen(),
+        path: AppRoute.settings.path,
+        name: AppRoute.settings.name,
+        parentNavigatorKey: rootNavigatorKey,
+        builder: (_, _) => const SettingsScreen(),
       ),
-      GoRoute(
-        path: AppRoute.documents.path,
-        name: AppRoute.documents.name,
-        builder: (_, _) => const DocumentsScreen(),
+      // The two signed-in tabs. AppShell keeps both alive and supplies the
+      // bottom bar with the Scan button between them.
+      StatefulShellRoute(
+        builder: (_, _, StatefulNavigationShell shell) => shell,
+        navigatorContainerBuilder:
+            (
+              BuildContext _,
+              StatefulNavigationShell shell,
+              List<Widget> children,
+            ) => AppShell(shell: shell, children: children),
+        branches: <StatefulShellBranch>[
+          StatefulShellBranch(
+            routes: <RouteBase>[
+              GoRoute(
+                path: AppRoute.home.path,
+                name: AppRoute.home.name,
+                builder: (_, _) => const HomeScreen(),
+              ),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: <RouteBase>[
+              GoRoute(
+                path: AppRoute.documents.path,
+                name: AppRoute.documents.name,
+                builder: (_, _) => const DocumentsScreen(),
+              ),
+            ],
+          ),
+        ],
       ),
     ],
     // An unknown deep link would otherwise land on go_router's bare default

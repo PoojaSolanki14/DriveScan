@@ -245,10 +245,7 @@ class ScannerSessionController extends AsyncNotifier<ScannerSession?> {
     }, fallback: 0);
   }
 
-  Future<void> applyCrop({
-    required String pageId,
-    required CropPoints points,
-  }) {
+  Future<void> applyCrop({required String pageId, required CropPoints points}) {
     return _run<void>((int generation) async {
       final ScannerSession? session = _session;
       final ScanPage? page = session?.pageById(pageId);
@@ -498,10 +495,7 @@ class ScannerSessionController extends AsyncNotifier<ScannerSession?> {
     final Future<T> result = _tail.then((_) => action());
     // The tail must never complete with an error, or one failed action would
     // poison every action queued after it.
-    _tail = result.then<void>(
-      (_) {},
-      onError: (Object _, StackTrace _) {},
-    );
+    _tail = result.then<void>((_) {}, onError: (Object _, StackTrace _) {});
     return result;
   }
 
@@ -579,7 +573,8 @@ scannerSessionProvider =
 
 /// The current session's pages, or empty.
 final Provider<List<ScanPage>> scanPagesProvider = Provider<List<ScanPage>>(
-  (Ref ref) => ref.watch(scannerSessionProvider).value?.pages ?? const <ScanPage>[],
+  (Ref ref) =>
+      ref.watch(scannerSessionProvider).value?.pages ?? const <ScanPage>[],
 );
 
 /// The most recent recoverable failure, shown as a dismissible banner rather
@@ -604,10 +599,9 @@ class ScannerFailureController extends Notifier<Failure?> {
 }
 
 final NotifierProvider<ScannerFailureController, Failure?>
-scannerFailureProvider =
-    NotifierProvider<ScannerFailureController, Failure?>(
-      ScannerFailureController.new,
-    );
+scannerFailureProvider = NotifierProvider<ScannerFailureController, Failure?>(
+  ScannerFailureController.new,
+);
 
 // -----------------------------------------------------------------------------
 // Rendering
@@ -626,34 +620,33 @@ typedef PageRenderRequest = ({ScanPage page, int maxDimension});
 /// The disk cache underneath means a re-render after disposal is a file read,
 /// not a recomputation.
 final pageRenderProvider = FutureProvider.family<File, PageRenderRequest>((
-      Ref ref,
-      PageRenderRequest request,
-    ) async {
-      // Only the session *directory* matters here. Watching the whole
-      // session made every render provider rebuild on every edit — rotating
-      // page 3 re-ran (cache hit or not) the render for all fifty pages and
-      // flashed each through a loading state. The page itself is part of the
-      // family key, so an edit to *this* page already arrives as a new key.
-      final String? directoryPath = ref.watch(
-        scannerSessionProvider.select(
-          (AsyncValue<ScannerSession?> session) =>
-              session.value?.directoryPath,
-        ),
-      );
-      if (directoryPath == null) {
-        throw StateError('No active scan session');
-      }
+  Ref ref,
+  PageRenderRequest request,
+) async {
+  // Only the session *directory* matters here. Watching the whole
+  // session made every render provider rebuild on every edit — rotating
+  // page 3 re-ran (cache hit or not) the render for all fifty pages and
+  // flashed each through a loading state. The page itself is part of the
+  // family key, so an edit to *this* page already arrives as a new key.
+  final String? directoryPath = ref.watch(
+    scannerSessionProvider.select(
+      (AsyncValue<ScannerSession?> session) => session.value?.directoryPath,
+    ),
+  );
+  if (directoryPath == null) {
+    throw StateError('No active scan session');
+  }
 
-      return ref
-          .watch(imageRenderServiceProvider)
-          .render(
-            page: request.page,
-            cacheDirectoryPath: ref
-                .watch(scannerSessionServiceProvider)
-                .renderCachePathFor(directoryPath),
-            maxDimension: request.maxDimension,
-          );
-    }, isAutoDispose: true);
+  return ref
+      .watch(imageRenderServiceProvider)
+      .render(
+        page: request.page,
+        cacheDirectoryPath: ref
+            .watch(scannerSessionServiceProvider)
+            .renderCachePathFor(directoryPath),
+        maxDimension: request.maxDimension,
+      );
+}, isAutoDispose: true);
 
 /// Index of the page currently open in the editor.
 class SelectedPageIndexController extends Notifier<int> {
@@ -671,7 +664,6 @@ class SelectedPageIndexController extends Notifier<int> {
 }
 
 final NotifierProvider<SelectedPageIndexController, int>
-selectedPageIndexProvider =
-    NotifierProvider<SelectedPageIndexController, int>(
-      SelectedPageIndexController.new,
-    );
+selectedPageIndexProvider = NotifierProvider<SelectedPageIndexController, int>(
+  SelectedPageIndexController.new,
+);

@@ -12,7 +12,7 @@ abstract final class AppConstants {
   // Identity
   // ---------------------------------------------------------------------------
 
-  static const String appName = 'DriveScan';
+  static const String appName = 'Drive Scan';
   static const String appTagline = 'Scan PDFs & Save to Google Drive';
 
   // ---------------------------------------------------------------------------
@@ -35,12 +35,12 @@ abstract final class AppConstants {
   /// secret. Access is gated by the package name + SHA-1 registered in the
   /// Google Cloud console.
   ///
-  /// Belongs to Firebase project `drivescan-app-2026`. Firebase mints this
+  /// Belongs to Firebase project `drivescan-ps-2026`. Firebase mints this
   /// client only once Google is enabled as a sign-in provider in the console —
   /// before that, `google-services.json` carries an empty `oauth_client`
   /// array, which is the real cause of the misleading `sign_in_failed, 10`.
   static const String googleServerClientId =
-      '886904998382-5nafhd36e4mfkga08pklj96dac55vscb.apps.googleusercontent.com';
+      '674736211850-p8t037b25rqmjuekmsq8f4gj56tkjh21.apps.googleusercontent.com';
 
   /// The **iOS** OAuth client id — `CLIENT_ID` in
   /// `ios/Runner/GoogleService-Info.plist`. Passed to `initialize()` on iOS
@@ -50,7 +50,7 @@ abstract final class AppConstants {
   /// `ios/Runner/Info.plist`; if the plist is ever re-downloaded, update all
   /// three together.
   static const String googleIosClientId =
-      '886904998382-9enr1hg7rqbb5m9uo8ue4mao8tshc57t.apps.googleusercontent.com';
+      '674736211850-at35sglrleocorp2fsmubl8qi6et5o1f.apps.googleusercontent.com';
 
   /// Scopes requested at sign-in time.
   ///

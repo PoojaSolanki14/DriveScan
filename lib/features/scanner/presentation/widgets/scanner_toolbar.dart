@@ -1,11 +1,13 @@
+import 'package:drivescan/core/widgets/action_sheet.dart';
 import 'package:flutter/material.dart';
 
 /// The per-page action bar in the editor.
 ///
-/// Actions are ordered by how often they are used, not by category: rotate is
-/// first because a page arriving sideways is the single most common thing to
-/// fix, and delete is last and visually separated so it is not adjacent to
-/// anything harmless.
+/// Four controls are visible: rotate both ways, crop, and "More". The three
+/// that live under More — retake, duplicate, delete — are used far less
+/// often, and a bar of seven small icons is exactly the kind of thing that
+/// makes an app feel like it needs a manual. Delete in particular is better
+/// one tap further away, behind a row that says what it will do.
 class ScannerToolbar extends StatelessWidget {
   const ScannerToolbar({
     required this.onRotateLeft,
@@ -26,14 +28,38 @@ class ScannerToolbar extends StatelessWidget {
   final VoidCallback onDelete;
   final bool isEnabled;
 
+  Future<void> _showMore(BuildContext context) => showActionSheet(
+    context,
+    title: 'This page',
+    actions: <SheetAction>[
+      SheetAction(
+        icon: Icons.replay_rounded,
+        label: 'Retake',
+        description: 'Take the photo again. The page keeps its place.',
+        onTap: onRetake,
+      ),
+      SheetAction(
+        icon: Icons.copy_all_rounded,
+        label: 'Duplicate',
+        description: 'Add a copy of this page right after it.',
+        onTap: onDuplicate,
+      ),
+      SheetAction(
+        icon: Icons.delete_outline_rounded,
+        label: 'Delete',
+        description: 'Remove this page from the scan.',
+        isDestructive: true,
+        onTap: onDelete,
+      ),
+    ],
+  );
+
   @override
   Widget build(BuildContext context) {
-    final ColorScheme scheme = Theme.of(context).colorScheme;
-
-    return SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
+    return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
       child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceEvenly,
         children: <Widget>[
           _ToolbarAction(
             icon: Icons.rotate_left_rounded,
@@ -51,27 +77,9 @@ class ScannerToolbar extends StatelessWidget {
             onPressed: isEnabled ? onCrop : null,
           ),
           _ToolbarAction(
-            icon: Icons.replay_rounded,
-            label: 'Retake',
-            onPressed: isEnabled ? onRetake : null,
-          ),
-          _ToolbarAction(
-            icon: Icons.copy_all_rounded,
-            label: 'Duplicate',
-            onPressed: isEnabled ? onDuplicate : null,
-          ),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 4),
-            child: SizedBox(
-              height: 32,
-              child: VerticalDivider(color: scheme.outlineVariant, width: 1),
-            ),
-          ),
-          _ToolbarAction(
-            icon: Icons.delete_outline_rounded,
-            label: 'Delete',
-            isDestructive: true,
-            onPressed: isEnabled ? onDelete : null,
+            icon: Icons.more_horiz_rounded,
+            label: 'More',
+            onPressed: isEnabled ? () => _showMore(context) : null,
           ),
         ],
       ),
@@ -84,19 +92,19 @@ class _ToolbarAction extends StatelessWidget {
     required this.icon,
     required this.label,
     required this.onPressed,
-    this.isDestructive = false,
   });
 
   final IconData icon;
   final String label;
   final VoidCallback? onPressed;
-  final bool isDestructive;
 
   @override
   Widget build(BuildContext context) {
     final ThemeData theme = Theme.of(context);
     final ColorScheme scheme = theme.colorScheme;
-    final Color color = isDestructive ? scheme.error : scheme.onSurfaceVariant;
+    final Color color = onPressed == null
+        ? scheme.onSurfaceVariant.withValues(alpha: 0.38)
+        : scheme.onSurface;
 
     return Semantics(
       button: true,
@@ -105,30 +113,30 @@ class _ToolbarAction extends StatelessWidget {
       excludeSemantics: true,
       child: InkWell(
         onTap: onPressed,
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(14),
         child: Container(
-          // 64×56 keeps the touch target above 48dp in both axes while the
+          // 72×60 keeps the touch target above 48dp in both axes while the
           // label still fits beneath the icon.
-          constraints: const BoxConstraints(minWidth: 64, minHeight: 56),
+          constraints: const BoxConstraints(minWidth: 72, minHeight: 60),
           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: <Widget>[
-              Icon(
-                icon,
-                size: 22,
-                color: onPressed == null
-                    ? color.withValues(alpha: 0.38)
-                    : color,
+              Container(
+                width: 36,
+                height: 36,
+                decoration: BoxDecoration(
+                  color: scheme.surfaceContainerHighest.withValues(
+                    alpha: onPressed == null ? 0.4 : 1,
+                  ),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Icon(icon, size: 22, color: color),
               ),
               const SizedBox(height: 4),
               Text(
                 label,
-                style: theme.textTheme.labelSmall?.copyWith(
-                  color: onPressed == null
-                      ? color.withValues(alpha: 0.38)
-                      : color,
-                ),
+                style: theme.textTheme.labelSmall?.copyWith(color: color),
               ),
             ],
           ),

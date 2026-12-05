@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:drivescan/core/errors/failure.dart';
+import 'package:drivescan/core/widgets/action_sheet.dart';
 import 'package:drivescan/core/widgets/inline_error_banner.dart';
 import 'package:drivescan/features/pdf/presentation/providers/pdf_providers.dart';
 import 'package:drivescan/features/pdf/presentation/screens/export_screen.dart';
@@ -19,11 +20,14 @@ import 'package:drivescan/features/scanner/services/scanner_engine.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-/// The editor: review, reorder, enhance and fix pages before export.
+/// Check the pages, fix any that need it, then save.
 ///
 /// This is the screen both engines converge on. Whether the pages arrived from
 /// Google's activity or our own camera, everything from here down is identical
 /// — which is the practical payoff of the [ScannerEngine] abstraction.
+///
+/// The one thing to do here is the big button at the bottom. Everything else
+/// on the screen is optional and says so by being smaller.
 class MultiPageScreen extends ConsumerWidget {
   const MultiPageScreen({super.key});
 
@@ -40,6 +44,7 @@ class MultiPageScreen extends ConsumerWidget {
     }
 
     final ScanPage page = pages[selectedIndex];
+    final ThemeData theme = Theme.of(context);
 
     return Scaffold(
       appBar: AppBar(
@@ -48,19 +53,18 @@ class MultiPageScreen extends ConsumerWidget {
           tooltip: 'Discard scan',
           onPressed: () => _confirmDiscard(context, ref),
         ),
-        title: Text('${pages.length} page${pages.length == 1 ? '' : 's'}'),
-        actions: <Widget>[
-          FilledButton.icon(
-            onPressed: () => _openExport(context, ref),
-            icon: const Icon(Icons.picture_as_pdf_outlined, size: 18),
-            label: const Text('Save'),
-            style: FilledButton.styleFrom(
-              minimumSize: const Size(0, 40),
-              padding: const EdgeInsets.symmetric(horizontal: 16),
+        title: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            const Text('Check your pages'),
+            Text(
+              'Page ${selectedIndex + 1} of ${pages.length}',
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
             ),
-          ),
-          const SizedBox(width: 12),
-        ],
+          ],
+        ),
       ),
       body: Column(
         children: <Widget>[
@@ -75,26 +79,31 @@ class MultiPageScreen extends ConsumerWidget {
             ),
 
           Expanded(
-            child: GestureDetector(
-              onTap: () => Navigator.of(context).push<void>(
-                MaterialPageRoute<void>(
-                  builder: (_) =>
-                      PagePreviewScreen(initialIndex: selectedIndex),
+            child: Semantics(
+              button: true,
+              label: 'Page ${selectedIndex + 1}. Tap to zoom in.',
+              excludeSemantics: true,
+              child: GestureDetector(
+                onTap: () => Navigator.of(context).push<void>(
+                  MaterialPageRoute<void>(
+                    builder: (_) =>
+                        PagePreviewScreen(initialIndex: selectedIndex),
+                  ),
                 ),
-              ),
-              child: Hero(
-                tag: page.id,
-                child: Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: Center(
-                    child: Material(
-                      elevation: 2,
-                      borderRadius: BorderRadius.circular(8),
-                      clipBehavior: Clip.antiAlias,
-                      child: PageImage(
-                        page: page,
-                        maxDimension: ImageRenderService.previewSize,
-                        fit: BoxFit.contain,
+                child: Hero(
+                  tag: page.id,
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+                    child: Center(
+                      child: Material(
+                        elevation: 2,
+                        borderRadius: BorderRadius.circular(10),
+                        clipBehavior: Clip.antiAlias,
+                        child: PageImage(
+                          page: page,
+                          maxDimension: ImageRenderService.previewSize,
+                          fit: BoxFit.contain,
+                        ),
                       ),
                     ),
                   ),
@@ -107,17 +116,17 @@ class MultiPageScreen extends ConsumerWidget {
             onRotateLeft: () => ref
                 .read(scannerSessionProvider.notifier)
                 .rotatePage(page.id, quarterTurns: -1),
-            onRotateRight: () => ref
-                .read(scannerSessionProvider.notifier)
-                .rotatePage(page.id),
+            onRotateRight: () =>
+                ref.read(scannerSessionProvider.notifier).rotatePage(page.id),
             onCrop: () => Navigator.of(context).push<void>(
               MaterialPageRoute<void>(
                 builder: (_) => CropScreen(pageId: page.id),
               ),
             ),
             onRetake: () => _retake(context, ref, page.id),
-            onDuplicate: () =>
-                ref.read(scannerSessionProvider.notifier).duplicatePage(page.id),
+            onDuplicate: () => ref
+                .read(scannerSessionProvider.notifier)
+                .duplicatePage(page.id),
             onDelete: () => _confirmDelete(context, ref, page, pages.length),
           ),
 
@@ -125,11 +134,9 @@ class MultiPageScreen extends ConsumerWidget {
 
           FilterSelector(
             page: page,
-            onFilterSelected: (ScanFilter filter) =>
-                ref.read(scannerSessionProvider.notifier).setFilter(
-                      page.id,
-                      filter,
-                    ),
+            onFilterSelected: (ScanFilter filter) => ref
+                .read(scannerSessionProvider.notifier)
+                .setFilter(page.id, filter),
             onApplyToAll: pages.length > 1
                 ? () => ref
                       .read(scannerSessionProvider.notifier)
@@ -153,6 +160,10 @@ class MultiPageScreen extends ConsumerWidget {
             onAddPage: () => _addPage(context, ref),
           ),
         ],
+      ),
+      bottomNavigationBar: _SaveBar(
+        pageCount: pages.length,
+        onSave: () => _openExport(context, ref),
       ),
     );
   }
@@ -179,9 +190,9 @@ class MultiPageScreen extends ConsumerWidget {
     if (!context.mounted) {
       return;
     }
-    await Navigator.of(context).push<bool>(
-      MaterialPageRoute<bool>(builder: (_) => const CameraScreen()),
-    );
+    await Navigator.of(
+      context,
+    ).push<bool>(MaterialPageRoute<bool>(builder: (_) => const CameraScreen()));
   }
 
   Future<void> _retake(
@@ -228,14 +239,18 @@ class MultiPageScreen extends ConsumerWidget {
       if (index != -1) {
         ref.read(selectedPageIndexProvider.notifier).select(index);
       }
+      if (context.mounted) {
+        showToast(context, 'Page removed');
+      }
       await deletion;
       return;
     }
 
-    final bool confirmed = await _confirm(
+    final bool confirmed = await confirmAction(
       context,
+      icon: Icons.delete_outline_rounded,
       title: 'Delete the only page?',
-      message: 'This ends the scan and discards the page.',
+      message: 'This ends the scan. You can start a new one any time.',
       confirmLabel: 'Delete',
       isDestructive: true,
     );
@@ -249,11 +264,16 @@ class MultiPageScreen extends ConsumerWidget {
   }
 
   Future<void> _confirmDiscard(BuildContext context, WidgetRef ref) async {
-    final bool confirmed = await _confirm(
+    final int count = ref.read(scanPagesProvider).length;
+    final bool confirmed = await confirmAction(
       context,
-      title: 'Discard this scan?',
-      message: 'All captured pages will be deleted.',
-      confirmLabel: 'Discard',
+      icon: Icons.delete_sweep_rounded,
+      title: 'Throw away this scan?',
+      message:
+          'The $count ${count == 1 ? 'page' : 'pages'} you captured will be '
+          'deleted. Nothing has been saved yet.',
+      confirmLabel: 'Throw away',
+      cancelLabel: 'Keep editing',
       isDestructive: true,
     );
     if (!confirmed || !context.mounted) {
@@ -265,40 +285,7 @@ class MultiPageScreen extends ConsumerWidget {
     }
   }
 
-  Future<bool> _confirm(
-    BuildContext context, {
-    required String title,
-    required String message,
-    required String confirmLabel,
-    bool isDestructive = false,
-  }) async {
-    final bool? result = await showDialog<bool>(
-      context: context,
-      builder: (BuildContext context) => AlertDialog(
-        title: Text(title),
-        content: Text(message),
-        actions: <Widget>[
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(context).pop(true),
-            style: isDestructive
-                ? FilledButton.styleFrom(
-                    backgroundColor: Theme.of(context).colorScheme.error,
-                    foregroundColor: Theme.of(context).colorScheme.onError,
-                  )
-                : null,
-            child: Text(confirmLabel),
-          ),
-        ],
-      ),
-    );
-    return result ?? false;
-  }
-
-  /// Opens the export screen with fresh settings.
+  /// Opens the save screen with fresh settings.
   ///
   /// Resetting first means the suggested filename carries the current
   /// timestamp, and that a watermark added to a previous document does not
@@ -307,8 +294,39 @@ class MultiPageScreen extends ConsumerWidget {
     ref.read(pdfExportProvider.notifier).reset();
     ref.read(pdfExportRunnerProvider.notifier).reset();
 
-    await Navigator.of(context).push<void>(
-      MaterialPageRoute<void>(builder: (_) => const ExportScreen()),
+    await Navigator.of(
+      context,
+    ).push<void>(MaterialPageRoute<void>(builder: (_) => const ExportScreen()));
+  }
+}
+
+class _SaveBar extends StatelessWidget {
+  const _SaveBar({required this.pageCount, required this.onSave});
+
+  final int pageCount;
+  final VoidCallback onSave;
+
+  @override
+  Widget build(BuildContext context) {
+    final ColorScheme scheme = Theme.of(context).colorScheme;
+
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: scheme.surface,
+        border: Border(top: BorderSide(color: scheme.outlineVariant)),
+      ),
+      child: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 10, 20, 12),
+          child: FilledButton.icon(
+            onPressed: onSave,
+            icon: const Icon(Icons.picture_as_pdf_rounded),
+            label: Text(
+              'Save as PDF  ·  $pageCount ${pageCount == 1 ? 'page' : 'pages'}',
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

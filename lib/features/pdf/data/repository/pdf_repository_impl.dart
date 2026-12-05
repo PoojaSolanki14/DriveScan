@@ -252,7 +252,7 @@ class PdfRepositoryImpl implements PdfRepository {
       title: title,
       longestEdge: quality.longestEdge,
       jpegQuality: compression.effectiveJpegQuality(quality),
-      subject: 'Scanned with DriveScan',
+      subject: 'Scanned with Drive Scan',
       watermarkText: options.hasWatermark ? watermark!.text : null,
       watermarkOpacity: watermark?.opacity ?? 0.18,
       watermarkRotation: watermark?.rotationDegrees ?? 45,

@@ -2,6 +2,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:drivescan/core/exceptions/app_exception.dart';
+import 'package:drivescan/core/security/document_cipher.dart';
 import 'package:drivescan/core/storage/storage_provider.dart';
 import 'package:drivescan/core/utils/app_logger.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -21,11 +22,23 @@ import 'package:path_provider/path_provider.dart';
 /// are how a document leaves the app. A "Save to Downloads" action via
 /// MediaStore would be a reasonable later addition; it is a different
 /// capability, not a fix.
+///
+/// **Encryption.** With a [DocumentCipher], every document is AES-256-GCM
+/// encrypted on its way to disk and decrypted on the way back, so the files
+/// are unreadable outside the app even on a rooted device or a pulled backup.
+/// Callers never see ciphertext: [read] returns the plain PDF.
 class LocalStorageProvider implements StorageProvider {
-  LocalStorageProvider({this._overrideRoot});
+  LocalStorageProvider({this._overrideRoot, this._cipher});
 
   /// Injected by tests so they do not touch the real documents directory.
   final Directory? _overrideRoot;
+
+  /// Null only in tests, which run without the Keystore.
+  final DocumentCipher? _cipher;
+
+  /// Whether files on disk are ciphertext, i.e. whether a path from this
+  /// provider can be handed to another app as-is.
+  bool get encryptsAtRest => _cipher != null;
 
   static const String providerIdentifier = 'local';
   static const String _rootFolderName = 'DriveScan';
@@ -74,8 +87,13 @@ class LocalStorageProvider implements StorageProvider {
       '.$safeName.${DateTime.now().microsecondsSinceEpoch}$_tempSuffix',
     );
 
+    final DocumentCipher? cipher = _cipher;
+    final Uint8List stored = cipher == null
+        ? bytes
+        : await cipher.encrypt(bytes);
+
     try {
-      await temp.writeAsBytes(bytes, flush: true);
+      await temp.writeAsBytes(stored, flush: true);
       await temp.rename(target.path);
     } on FileSystemException catch (error, stackTrace) {
       // Best effort: never leave a stray partial file behind. If the rename
@@ -87,7 +105,12 @@ class LocalStorageProvider implements StorageProvider {
       } on FileSystemException {
         // Nothing more to do; list() ignores temp files anyway.
       }
-      throw _mapError(error, stackTrace, 'save the document');
+      throw _mapError(
+        error,
+        stackTrace,
+        'save the document',
+        code: 'save_failed',
+      );
     }
 
     // Size only: the path carries the document's title, and logs leave the
@@ -98,10 +121,47 @@ class LocalStorageProvider implements StorageProvider {
 
   @override
   Future<Uint8List> read(StoredFile file) async {
+    final Uint8List raw;
     try {
-      return await File(file.id).readAsBytes();
+      raw = await File(file.id).readAsBytes();
     } on FileSystemException catch (error, stackTrace) {
-      throw _mapError(error, stackTrace, 'open the document');
+      throw _mapError(
+        error,
+        stackTrace,
+        'open the document',
+        code: 'open_failed',
+      );
+    }
+    final DocumentCipher? cipher = _cipher;
+    return cipher == null ? raw : cipher.decrypt(raw);
+  }
+
+  /// Encrypts documents saved before encryption was introduced.
+  ///
+  /// Idempotent and cheap once done: an already-encrypted file costs one
+  /// header read. Each file is rewritten atomically and keeps its original
+  /// modified time, so the library order does not jump around.
+  Future<void> encryptLegacyFiles() async {
+    final DocumentCipher? cipher = _cipher;
+    if (cipher == null) {
+      return;
+    }
+    for (final StoredFile file in await listAll()) {
+      try {
+        final File source = File(file.id);
+        final Uint8List raw = await source.readAsBytes();
+        if (DocumentCipher.isEncrypted(raw)) {
+          continue;
+        }
+        final DateTime modified = file.modifiedAt;
+        final File temp = File('${source.path}$_tempSuffix');
+        await temp.writeAsBytes(await cipher.encrypt(raw), flush: true);
+        await temp.rename(source.path);
+        await source.setLastModified(modified);
+      } on Object catch (error, stackTrace) {
+        // One unreadable file must not block the rest, or the library.
+        AppLogger.w('Could not encrypt a legacy document', error, stackTrace);
+      }
     }
   }
 
@@ -138,7 +198,12 @@ class LocalStorageProvider implements StorageProvider {
       final File renamed = await source.rename(target);
       return _toStoredFile(renamed, file.folder);
     } on FileSystemException catch (error, stackTrace) {
-      throw _mapError(error, stackTrace, 'rename the document');
+      throw _mapError(
+        error,
+        stackTrace,
+        'rename the document',
+        code: 'rename_failed',
+      );
     }
   }
 
@@ -149,15 +214,22 @@ class LocalStorageProvider implements StorageProvider {
 
     try {
       final File moved = await File(file.id).rename(target);
+      await _pruneEmptyDateFolders(file.folder);
       return _toStoredFile(moved, destination);
     } on FileSystemException catch (error, stackTrace) {
       // rename() fails across filesystems; copy-then-delete always works.
       try {
         final File copied = await File(file.id).copy(target);
         await File(file.id).delete();
+        await _pruneEmptyDateFolders(file.folder);
         return _toStoredFile(copied, destination);
       } on FileSystemException {
-        throw _mapError(error, stackTrace, 'move the document');
+        throw _mapError(
+          error,
+          stackTrace,
+          'move the document',
+          code: 'move_failed',
+        );
       }
     }
   }
@@ -170,7 +242,12 @@ class LocalStorageProvider implements StorageProvider {
         await target.delete();
       }
     } on FileSystemException catch (error, stackTrace) {
-      throw _mapError(error, stackTrace, 'delete the document');
+      throw _mapError(
+        error,
+        stackTrace,
+        'delete the document',
+        code: 'delete_failed',
+      );
     }
   }
 
@@ -215,6 +292,103 @@ class LocalStorageProvider implements StorageProvider {
     return files;
   }
 
+  /// Top-level folders that hold nothing yet — a folder the user just
+  /// created. Folders with documents are known from [listAll] already.
+  Future<List<StorageFolder>> listEmptyFolders() async {
+    final Directory root = await _root();
+    if (!root.existsSync()) {
+      return const <StorageFolder>[];
+    }
+    final List<StorageFolder> folders = <StorageFolder>[];
+    await for (final FileSystemEntity entity in root.list()) {
+      if (entity is Directory && await entity.list().isEmpty) {
+        folders.add(
+          StorageFolder(<String>[
+            entity.uri.pathSegments.lastWhere((String s) => s.isNotEmpty),
+          ]),
+        );
+      }
+    }
+    return folders;
+  }
+
+  /// Creates a top-level folder and returns it.
+  ///
+  /// Throws [StorageException] with code `folder_exists` when a folder of the
+  /// same name (ignoring case — two folders differing only in case are one
+  /// folder on some filesystems and on Drive in the user's eyes) exists.
+  Future<StorageFolder> createFolder(String name) async {
+    final String safeName = sanitiseFileName(name);
+    final Directory root = await _root();
+    if (root.existsSync()) {
+      await for (final FileSystemEntity entity in root.list()) {
+        final String existing = entity.uri.pathSegments.lastWhere(
+          (String s) => s.isNotEmpty,
+        );
+        if (entity is Directory &&
+            existing.toLowerCase() == safeName.toLowerCase()) {
+          throw StorageException(
+            'Folder already exists',
+            code: folderExistsCode,
+          );
+        }
+      }
+    }
+    final StorageFolder folder = StorageFolder(<String>[safeName]);
+    await _directoryFor(folder);
+    return folder;
+  }
+
+  static const String folderExistsCode = 'folder_exists';
+  static const String folderNotEmptyCode = 'folder_not_empty';
+
+  /// Deletes an empty folder. Refuses one that still holds documents, so a
+  /// mis-tap can never take files with it.
+  Future<void> deleteFolder(StorageFolder folder) async {
+    if (folder.isRoot) {
+      return;
+    }
+    final Directory directory = await _directoryFor(folder, create: false);
+    if (!directory.existsSync()) {
+      return;
+    }
+    if (!await directory.list().isEmpty) {
+      throw StorageException('Folder is not empty', code: folderNotEmptyCode);
+    }
+    try {
+      await directory.delete();
+    } on FileSystemException catch (error, stackTrace) {
+      throw _mapError(
+        error,
+        stackTrace,
+        'delete the folder',
+        code: 'folder_delete_failed',
+      );
+    }
+  }
+
+  /// Removes the now-empty year/month folders a move leaves behind.
+  ///
+  /// Only for nested (date) folders: an empty *top-level* folder is one the
+  /// user made and may be about to fill, so it stays.
+  Future<void> _pruneEmptyDateFolders(StorageFolder folder) async {
+    if (folder.segments.length < 2) {
+      return;
+    }
+    final Directory root = await _root();
+    Directory current = await _directoryFor(folder, create: false);
+    try {
+      while (current.path != root.path &&
+          current.existsSync() &&
+          await current.list().isEmpty) {
+        await current.delete();
+        current = current.parent;
+      }
+    } on FileSystemException {
+      // Cosmetic cleanup only.
+    }
+  }
+
   Future<Directory> _root() async {
     final Directory? override = _overrideRoot;
     if (override != null) {
@@ -246,7 +420,12 @@ class LocalStorageProvider implements StorageProvider {
       try {
         await directory.create(recursive: true);
       } on FileSystemException catch (error, stackTrace) {
-        throw _mapError(error, stackTrace, 'create the destination folder');
+        throw _mapError(
+          error,
+          stackTrace,
+          'create the destination folder',
+          code: 'folder_create_failed',
+        );
       }
     }
     return directory;
@@ -292,27 +471,32 @@ class LocalStorageProvider implements StorageProvider {
         '(${DateTime.now().millisecondsSinceEpoch})$extension';
   }
 
+  /// [code] names the operation that failed (`save_failed`, `open_failed`,
+  /// …) and is what `failure.dart` maps to user copy. This used to fall
+  /// through to [ImageProcessingException], so a failed save or rename told
+  /// the user "That image couldn't be processed. Try scanning it again."
   AppException _mapError(
     FileSystemException error,
     StackTrace stackTrace,
-    String action,
-  ) {
-    final int? code = error.osError?.errorCode;
+    String action, {
+    required String code,
+  }) {
+    final int? osCode = error.osError?.errorCode;
     // 28 is ENOSPC on Android and iOS; 112 is ERROR_DISK_FULL on Windows.
-    if (code == 28 || code == 112) {
+    if (osCode == 28 || osCode == 112) {
       return const StorageFullException();
     }
     // 13 EACCES / 1 EPERM.
-    if (code == 13 || code == 1) {
+    if (osCode == 13 || osCode == 1) {
       return PermissionDeniedException(
         'Could not $action: permission denied',
         cause: error,
         stackTrace: stackTrace,
       );
     }
-    return ImageProcessingException(
-      'Could not $action',
-      code: code?.toString(),
+    return StorageException(
+      'Could not $action${osCode == null ? '' : ' (OS error $osCode)'}',
+      code: code,
       cause: error,
       stackTrace: stackTrace,
     );
@@ -382,7 +566,10 @@ String _truncateStem(String stem) {
 }
 
 final Provider<LocalStorageProvider> localStorageProvider =
-    Provider<LocalStorageProvider>((Ref ref) => LocalStorageProvider());
+    Provider<LocalStorageProvider>(
+      (Ref ref) =>
+          LocalStorageProvider(cipher: ref.watch(documentCipherProvider)),
+    );
 
 /// The destination documents are written to.
 ///

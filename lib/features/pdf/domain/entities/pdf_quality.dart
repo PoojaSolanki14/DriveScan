@@ -85,3 +85,61 @@ enum CompressionLevel {
   int effectiveJpegQuality(ScanQuality quality) =>
       (quality.jpegQuality * qualityScale).round().clamp(40, 100);
 }
+
+/// The three choices the save screen actually offers.
+///
+/// [ScanQuality] × [CompressionLevel] is nine combinations, and asking a
+/// person to pick "Medium quality with Balanced compression" is asking them
+/// to understand JPEG. Each preset answers the only question they have —
+/// "do I want it to look best or be small?" — and maps to the one pair of
+/// knobs that serves that answer. The underlying knobs stay in the model so
+/// a saved document still records exactly what it was made with.
+enum SavePreset {
+  best(
+    quality: ScanQuality.high,
+    compression: CompressionLevel.none,
+    label: 'Best quality',
+    description: 'Sharpest. Good for printing and official documents.',
+  ),
+  balanced(
+    quality: ScanQuality.medium,
+    compression: CompressionLevel.balanced,
+    label: 'Balanced',
+    description: 'Looks the same on a screen at about half the size.',
+  ),
+  smallest(
+    quality: ScanQuality.low,
+    compression: CompressionLevel.maximum,
+    label: 'Smallest file',
+    description: 'Quick to send by WhatsApp or email. Fine print may blur.',
+  );
+
+  const SavePreset({
+    required this.quality,
+    required this.compression,
+    required this.label,
+    required this.description,
+  });
+
+  final ScanQuality quality;
+  final CompressionLevel compression;
+  final String label;
+  final String description;
+
+  /// The default, and the one marked "Recommended" in the UI.
+  static const SavePreset recommended = SavePreset.balanced;
+
+  /// The preset that produces this pair, or null for a combination no preset
+  /// offers (a document saved by an older version, say).
+  static SavePreset? matching(
+    ScanQuality quality,
+    CompressionLevel compression,
+  ) {
+    for (final SavePreset preset in values) {
+      if (preset.quality == quality && preset.compression == compression) {
+        return preset;
+      }
+    }
+    return null;
+  }
+}

@@ -159,9 +159,9 @@ class CameraSessionController extends Notifier<CameraState> {
       }
       AppLogger.e('Camera start failed', error, stackTrace);
       state = state.copyWith(status: CameraStatus.failed);
-      ref.read(scannerFailureProvider.notifier).set(
-            mapExceptionToFailure(error),
-          );
+      ref
+          .read(scannerFailureProvider.notifier)
+          .set(mapExceptionToFailure(error));
     }
   }
 
@@ -228,9 +228,9 @@ class CameraSessionController extends Notifier<CameraState> {
       }
       AppLogger.e('Camera switch failed', error, stackTrace);
       state = state.copyWith(status: CameraStatus.failed);
-      ref.read(scannerFailureProvider.notifier).set(
-            mapExceptionToFailure(error),
-          );
+      ref
+          .read(scannerFailureProvider.notifier)
+          .set(mapExceptionToFailure(error));
     }
   }
 
@@ -260,9 +260,9 @@ class CameraSessionController extends Notifier<CameraState> {
       }
       AppLogger.e('Capture failed', error, stackTrace);
       state = state.copyWith(status: CameraStatus.ready);
-      ref.read(scannerFailureProvider.notifier).set(
-            mapExceptionToFailure(error),
-          );
+      ref
+          .read(scannerFailureProvider.notifier)
+          .set(mapExceptionToFailure(error));
       return null;
     }
   }
@@ -283,8 +283,7 @@ class CameraSessionController extends Notifier<CameraState> {
 /// the camera open (and the torch lit) until the app was killed, and a
 /// second visit found a controller that believed it was already `ready`.
 final NotifierProvider<CameraSessionController, CameraState>
-cameraSessionProvider =
-    NotifierProvider<CameraSessionController, CameraState>(
-      CameraSessionController.new,
-      isAutoDispose: true,
-    );
+cameraSessionProvider = NotifierProvider<CameraSessionController, CameraState>(
+  CameraSessionController.new,
+  isAutoDispose: true,
+);

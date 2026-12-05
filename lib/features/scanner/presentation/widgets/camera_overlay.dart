@@ -42,8 +42,9 @@ class CameraOverlay extends StatelessWidget {
                         ),
                         child: Text(
                           hint!,
-                          style: Theme.of(context).textTheme.bodySmall
-                              ?.copyWith(color: Colors.white),
+                          style: Theme.of(
+                            context,
+                          ).textTheme.bodySmall?.copyWith(color: Colors.white),
                         ),
                       ),
                     ),

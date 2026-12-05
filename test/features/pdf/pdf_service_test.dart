@@ -43,10 +43,9 @@ String _writePage(String name, {int width = 420, int height = 560}) {
   final img.Image image = img.Image(width: width, height: height);
   for (int y = 0; y < height; y++) {
     for (int x = 0; x < width; x++) {
-      final int v =
-          (128 + 70 * waveX[x] * waveY[y] + 30 * diagonal[x + y])
-              .clamp(0, 255)
-              .round();
+      final int v = (128 + 70 * waveX[x] * waveY[y] + 30 * diagonal[x + y])
+          .clamp(0, 255)
+          .round();
       image.setPixelRgb(x, y, v, v, v);
     }
   }
@@ -151,7 +150,7 @@ void main() {
 
       final String content = String.fromCharCodes(bytes);
       expect(content, contains('Tax Return 2026'));
-      expect(content, contains('DriveScan'));
+      expect(content, contains('Drive Scan'));
     });
 
     test('higher quality yields a larger file than lower quality', () async {
@@ -492,9 +491,7 @@ void main() {
       );
       expect(
         await estimate(ScanQuality.high, CompressionLevel.none),
-        greaterThan(
-          await estimate(ScanQuality.high, CompressionLevel.maximum),
-        ),
+        greaterThan(await estimate(ScanQuality.high, CompressionLevel.maximum)),
       );
     });
   });
@@ -537,8 +534,7 @@ String _mediaBoxOf(Uint8List bytes) {
 /// The first MediaBox as numbers: [left, bottom, right, top].
 List<double> _mediaBoxNumbers(Uint8List bytes) {
   final String box = _mediaBoxOf(bytes);
-  return RegExp(r'-?\d+(\.\d+)?')
-      .allMatches(box)
-      .map((RegExpMatch m) => double.parse(m.group(0)!))
-      .toList();
+  return RegExp(
+    r'-?\d+(\.\d+)?',
+  ).allMatches(box).map((RegExpMatch m) => double.parse(m.group(0)!)).toList();
 }

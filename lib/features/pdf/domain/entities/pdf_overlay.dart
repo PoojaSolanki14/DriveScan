@@ -44,7 +44,7 @@ abstract class WatermarkSettings with _$WatermarkSettings {
   /// Ready-made phrases offered in the UI.
   static const List<String> presets = <String>[
     'CONFIDENTIAL',
-    'Scanned with DriveScan',
+    'Scanned with Drive Scan',
     'Personal Copy',
     'DRAFT',
     'COPY',
@@ -63,8 +63,7 @@ abstract class WatermarkSettings with _$WatermarkSettings {
   /// So the limitation is surfaced in the UI instead of being papered over —
   /// a watermark that silently renders as boxes is worse than one the user was
   /// told to rewrite.
-  bool get isRenderable =>
-      text.runes.every((int rune) => rune <= 0xFF);
+  bool get isRenderable => text.runes.every((int rune) => rune <= 0xFF);
 
   /// The renderable subset, used as a last line of defence in the writer.
   String get renderableText =>

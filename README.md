@@ -35,14 +35,22 @@ Clean Architecture, one folder per feature, three layers each.
 
 ```
 lib/
-├── app/          MaterialApp, router, theme, constants
-├── core/         cross-cutting: errors, exceptions, services, storage, widgets
+├── app/          MaterialApp, tab shell, router, theme, constants
+├── core/         cross-cutting: errors, exceptions, security (AES-GCM vault),
+│                 services, storage providers (local + Drive), utils, widgets
 ├── features/
-│   └── auth/
+│   ├── auth/        Google sign-in → Firebase session
+│   ├── scanner/     engines, camera, crop, filters, render cache, editor
+│   ├── pdf/         generation, page ops, export, viewer, share
+│   ├── documents/   library, folders, Drive upload, document actions
+│   ├── home/        signed-in landing tab
+│   ├── settings/    appearance, Drive, privacy, sign-out
+│   └── splash/
+│       Each feature that owns data has three layers:
 │       ├── data/          datasources + repository implementation
 │       ├── domain/        entities, repository interface, use cases
 │       └── presentation/  providers, screens, widgets
-└── shared/       providers and models used by more than one feature
+└── shared/       providers used by more than one feature
 ```
 
 Dependencies point inward only. `domain/` imports nothing from `data/` or
@@ -103,13 +111,17 @@ Flow: Google issues an ID token → Firebase exchanges it for a session.
 
 ### Firebase project
 
-- Project: `drivescan-1eb0a`
-- Android: `com.drivescan.app` — `1:919771340394:android:c8f372a2c9b6f776b5f413`
-- iOS: `com.drivescan.app` — `1:919771340394:ios:afef0198fd1ae6a5b5f413`
+- Project: `drivescan-ps-2026`
+- Android: `com.drivescan.app` — `1:674736211850:android:7077a065c1640343c7aa73`
+- iOS: `com.drivescan.app` — `1:674736211850:ios:773c574e97f6b27cc7aa73`
 
-Two older apps registered under `com.example.drivescan` still exist in the
-Firebase console. They are unused — `com.example.*` is rejected by the Play
-Store — and can be deleted.
+These ids must agree across `firebase.json`, `android/app/google-services.json`,
+`ios/Runner/GoogleService-Info.plist` and the generated
+`lib/firebase_options.dart`. `flutterfire configure` rewrites all four. Two
+values are maintained by hand and must be updated alongside them:
+`AppConstants.googleServerClientId` / `googleIosClientId` in
+`lib/app/constants.dart`, and the `GIDClientID` + URL scheme in
+`ios/Runner/Info.plist`.
 
 ### Signing certificates
 
@@ -126,7 +138,7 @@ machine's SHA-1 is added:
 
 ```bash
 cd android && ./gradlew signingReport
-firebase apps:android:sha:create 1:919771340394:android:c8f372a2c9b6f776b5f413 <SHA1>
+firebase apps:android:sha:create 1:674736211850:android:7077a065c1640343c7aa73 <SHA1>
 ```
 
 A release keystore will have a **different** SHA-1 that must also be
@@ -309,6 +321,21 @@ dropped as redundant.
   feature.
 - **"Digital signature" is a drawn mark**, composited onto the page. It carries
   no cryptographic assurance and does not make the document tamper-evident.
+
+## Launcher icon
+
+The mark is drawn in code (`AppMarkPainter` in `lib/core/widgets/app_mark.dart`)
+and every launcher asset is generated from it:
+
+```bash
+flutter test tool/icons/generate_icons.dart
+```
+
+That writes the Android legacy, adaptive-foreground and monochrome PNGs for
+all five densities, every size in the iOS `AppIcon.appiconset`, and a 1024 px
+preview at `tool/icons/preview_1024.png`. The adaptive background is the brand
+gradient as an XML drawable. Change the painter, re-run, commit — there is no
+design file to keep in sync.
 
 ## Testing
 

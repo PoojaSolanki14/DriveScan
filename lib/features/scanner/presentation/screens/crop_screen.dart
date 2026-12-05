@@ -44,7 +44,8 @@ class _CropScreenState extends ConsumerState<CropScreen> {
     return null;
   }
 
-  CropPoints get _current => _points ??= _page?.cropPoints ?? CropPoints.inset();
+  CropPoints get _current =>
+      _points ??= _page?.cropPoints ?? CropPoints.inset();
 
   /// Maps the widget box to where the image is actually drawn under
   /// `BoxFit.contain`.
@@ -52,7 +53,8 @@ class _CropScreenState extends ConsumerState<CropScreen> {
     if (imageSize.isEmpty || widgetSize.isEmpty) {
       return Offset.zero & widgetSize;
     }
-    final double scale = (widgetSize.width / imageSize.width) <
+    final double scale =
+        (widgetSize.width / imageSize.width) <
             (widgetSize.height / imageSize.height)
         ? widgetSize.width / imageSize.width
         : widgetSize.height / imageSize.height;
@@ -182,7 +184,7 @@ class _CropScreenState extends ConsumerState<CropScreen> {
       appBar: AppBar(
         backgroundColor: Colors.black,
         foregroundColor: Colors.white,
-        title: const Text('Adjust corners'),
+        title: const Text('Straighten the page'),
         actions: <Widget>[
           TextButton(
             onPressed: _isApplying
@@ -317,7 +319,9 @@ class _CropCanvasState extends State<_CropCanvas> {
   Widget build(BuildContext context) {
     final Size? imageSize = _imageSize;
     if (imageSize == null) {
-      return const Center(child: CircularProgressIndicator(color: Colors.white));
+      return const Center(
+        child: CircularProgressIndicator(color: Colors.white),
+      );
     }
 
     return LayoutBuilder(
@@ -384,15 +388,18 @@ class _InvalidQuadNotice extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
         child: Row(
           children: <Widget>[
-            Icon(Icons.warning_amber_rounded,
-                size: 18, color: scheme.onErrorContainer),
+            Icon(
+              Icons.warning_amber_rounded,
+              size: 18,
+              color: scheme.onErrorContainer,
+            ),
             const SizedBox(width: 10),
             Expanded(
               child: Text(
-                'Corners are crossed. Drag them back into a rectangle.',
-                style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                  color: scheme.onErrorContainer,
-                ),
+                'The corners are tangled. Drag them so the shape has four clear sides.',
+                style: Theme.of(
+                  context,
+                ).textTheme.bodySmall?.copyWith(color: scheme.onErrorContainer),
               ),
             ),
           ],
@@ -432,7 +439,7 @@ class _CropActions extends StatelessWidget {
                     foregroundColor: Colors.white,
                     side: const BorderSide(color: Colors.white24),
                   ),
-                  child: const Text('Skip'),
+                  child: const Text('Keep as is'),
                 ),
               ),
               const SizedBox(width: 12),
@@ -447,7 +454,7 @@ class _CropActions extends StatelessWidget {
                           child: CircularProgressIndicator(strokeWidth: 2),
                         )
                       : const Icon(Icons.crop_free_rounded),
-                  label: Text(isApplying ? 'Straightening…' : 'Straighten'),
+                  label: Text(isApplying ? 'Working…' : 'Done'),
                 ),
               ),
             ],

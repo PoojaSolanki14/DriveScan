@@ -18,16 +18,15 @@ void main() {
 
   String writeJpeg(String name, {int width = 60, int height = 40}) {
     final String path = '${root.path}${Platform.pathSeparator}$name';
-    File(path).writeAsBytesSync(
-      img.encodeJpg(img.Image(width: width, height: height)),
-    );
+    File(
+      path,
+    ).writeAsBytesSync(img.encodeJpg(img.Image(width: width, height: height)));
     return path;
   }
 
-  List<String> cacheEntries() => Directory(cachePath)
-      .listSync()
-      .map((FileSystemEntity e) => e.uri.pathSegments.last)
-      .toList();
+  List<String> cacheEntries() => Directory(
+    cachePath,
+  ).listSync().map((FileSystemEntity e) => e.uri.pathSegments.last).toList();
 
   test('identical concurrent requests share one render', () async {
     final ImageRenderService service = ImageRenderService();

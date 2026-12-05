@@ -11,9 +11,7 @@ void main() {
   group('CaptureButton', () {
     testWidgets('fires when enabled', (WidgetTester tester) async {
       int taps = 0;
-      await tester.pumpWidget(
-        _wrap(CaptureButton(onPressed: () => taps++)),
-      );
+      await tester.pumpWidget(_wrap(CaptureButton(onPressed: () => taps++)));
 
       await tester.tap(find.byType(CaptureButton));
       await tester.pumpAndSettle();
@@ -124,7 +122,9 @@ void main() {
   });
 
   group('ScannerToolbar', () {
-    testWidgets('exposes every page action', (WidgetTester tester) async {
+    testWidgets('shows the common actions and folds the rest under More', (
+      WidgetTester tester,
+    ) async {
       await tester.pumpWidget(
         _wrap(
           ScannerToolbar(
@@ -142,10 +142,18 @@ void main() {
         'Rotate left',
         'Rotate right',
         'Crop',
-        'Retake',
-        'Duplicate',
-        'Delete',
+        'More',
       ]) {
+        expect(find.text(label), findsOneWidget, reason: label);
+      }
+      // The rarer, riskier actions are one tap further away, each with a
+      // sentence saying what it does.
+      expect(find.text('Delete'), findsNothing);
+
+      await tester.tap(find.text('More'));
+      await tester.pumpAndSettle();
+
+      for (final String label in <String>['Retake', 'Duplicate', 'Delete']) {
         expect(find.text(label), findsOneWidget, reason: label);
       }
     });
@@ -172,6 +180,8 @@ void main() {
       // wiring is invisible by inspection but very obvious in use.
       await tester.tap(find.text('Rotate left'));
       await tester.tap(find.text('Rotate right'));
+      await tester.tap(find.text('More'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Delete'));
       await tester.pumpAndSettle();
 
@@ -219,12 +229,11 @@ void main() {
         ),
       );
 
-      for (final String label in <String>['Rotate left', 'Crop', 'Delete']) {
+      for (final String label in <String>['Rotate left', 'Crop', 'More']) {
         final Size size = tester.getSize(
-          find.ancestor(
-            of: find.text(label),
-            matching: find.byType(InkWell),
-          ).first,
+          find
+              .ancestor(of: find.text(label), matching: find.byType(InkWell))
+              .first,
         );
         expect(size.width, greaterThanOrEqualTo(48), reason: label);
         expect(size.height, greaterThanOrEqualTo(48), reason: label);

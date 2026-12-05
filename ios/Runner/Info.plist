@@ -5,7 +5,7 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
 	<key>CFBundleDisplayName</key>
-	<string>DriveScan</string>
+	<string>Drive Scan</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>
@@ -64,7 +64,7 @@
 	     AppConstants.googleIosClientId — but declaring it here keeps the SDK
 	     configured even if that call ever changes. -->
 	<key>GIDClientID</key>
-	<string>886904998382-9enr1hg7rqbb5m9uo8ue4mao8tshc57t.apps.googleusercontent.com</string>
+	<string>674736211850-at35sglrleocorp2fsmubl8qi6et5o1f.apps.googleusercontent.com</string>
 	<key>CFBundleURLTypes</key>
 	<array>
 		<dict>
@@ -72,7 +72,7 @@
 			<string>Editor</string>
 			<key>CFBundleURLSchemes</key>
 			<array>
-				<string>com.googleusercontent.apps.886904998382-9enr1hg7rqbb5m9uo8ue4mao8tshc57t</string>
+				<string>com.googleusercontent.apps.674736211850-at35sglrleocorp2fsmubl8qi6et5o1f</string>
 			</array>
 		</dict>
 	</array>

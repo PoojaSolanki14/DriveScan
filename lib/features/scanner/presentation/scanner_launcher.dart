@@ -11,6 +11,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 /// The engine's [ScannerFlow] decides the route taken, and this is the only
 /// place in the app that branches on it. Callers just say "start a scan".
 ///
+/// Every screen is pushed on the root navigator: scanning is full-screen and
+/// must cover the tab bar, whichever tab it was started from.
+///
 /// Both paths converge on [MultiPageScreen], and neither pushes it when no
 /// pages were captured — landing a user in an empty editor because they backed
 /// out of the camera is a dead end they then have to escape.
@@ -85,11 +88,12 @@ Future<void> _runInAppFlow(
   // confirmDiscardOnExit: popping without `true` below discards the session,
   // so the camera screen must ask before a back gesture does that to
   // captured pages.
-  final bool? finished = await Navigator.of(context).push<bool>(
-    MaterialPageRoute<bool>(
-      builder: (_) => const CameraScreen(confirmDiscardOnExit: true),
-    ),
-  );
+  final bool? finished = await Navigator.of(context, rootNavigator: true)
+      .push<bool>(
+        MaterialPageRoute<bool>(
+          builder: (_) => const CameraScreen(confirmDiscardOnExit: true),
+        ),
+      );
   if (!context.mounted) {
     return;
   }
@@ -100,9 +104,10 @@ Future<void> _runInAppFlow(
   await _openEditor(context);
 }
 
-Future<void> _openEditor(BuildContext context) => Navigator.of(context).push(
-  MaterialPageRoute<void>(builder: (_) => const MultiPageScreen()),
-);
+Future<void> _openEditor(BuildContext context) => Navigator.of(
+  context,
+  rootNavigator: true,
+).push(MaterialPageRoute<void>(builder: (_) => const MultiPageScreen()));
 
 void _showFailure(BuildContext context, Failure failure) {
   if (failure is CancelledFailure || failure.message.isEmpty) {

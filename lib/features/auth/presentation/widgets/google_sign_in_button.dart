@@ -32,40 +32,53 @@ class GoogleSignInButton extends StatelessWidget {
       // The spinner is announced separately; without this the label would be
       // read twice on some screen readers.
       excludeSemantics: true,
-      child: SizedBox(
-        height: 56,
-        child: FilledButton.tonal(
-          onPressed: interactive ? onPressed : null,
-          style: FilledButton.styleFrom(
-            backgroundColor: scheme.surfaceContainerHighest,
-            foregroundColor: scheme.onSurface,
-            disabledBackgroundColor: scheme.surfaceContainerHighest.withValues(
-              alpha: 0.6,
-            ),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(16),
-              side: BorderSide(color: scheme.outlineVariant),
-            ),
-          ),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: <Widget>[
-              SizedBox(
-                width: 20,
-                height: 20,
-                child: isLoading
-                    ? CircularProgressIndicator(
-                        strokeWidth: 2,
-                        color: scheme.onSurfaceVariant,
-                      )
-                    : const GoogleLogo(),
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(18),
+          boxShadow: interactive
+              ? <BoxShadow>[
+                  BoxShadow(
+                    color: scheme.shadow.withValues(alpha: 0.08),
+                    blurRadius: 16,
+                    offset: const Offset(0, 6),
+                  ),
+                ]
+              : null,
+        ),
+        child: SizedBox(
+          height: 58,
+          child: FilledButton.tonal(
+            onPressed: interactive ? onPressed : null,
+            style: FilledButton.styleFrom(
+              backgroundColor: scheme.surfaceContainerLowest,
+              foregroundColor: scheme.onSurface,
+              disabledBackgroundColor: scheme.surfaceContainerHighest
+                  .withValues(alpha: 0.6),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(18),
+                side: BorderSide(color: scheme.outlineVariant),
               ),
-              const SizedBox(width: 12),
-              Text(
-                isLoading ? 'Signing in…' : 'Continue with Google',
-                style: theme.textTheme.labelLarge,
-              ),
-            ],
+            ),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: <Widget>[
+                SizedBox(
+                  width: 20,
+                  height: 20,
+                  child: isLoading
+                      ? CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: scheme.onSurfaceVariant,
+                        )
+                      : const GoogleLogo(),
+                ),
+                const SizedBox(width: 12),
+                Text(
+                  isLoading ? 'Signing in…' : 'Continue with Google',
+                  style: theme.textTheme.labelLarge,
+                ),
+              ],
+            ),
           ),
         ),
       ),

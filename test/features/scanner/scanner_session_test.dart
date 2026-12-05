@@ -103,8 +103,10 @@ void main() {
       final ScanPage page = _page('a');
       final String base = page.renderSignature;
 
-      expect(page.copyWith(filter: ScanFilter.blackWhite).renderSignature,
-          isNot(base));
+      expect(
+        page.copyWith(filter: ScanFilter.blackWhite).renderSignature,
+        isNot(base),
+      );
       expect(page.rotatedBy(1).renderSignature, isNot(base));
       expect(
         page.copyWith(croppedPath: '/tmp/a_crop.jpg').renderSignature,
@@ -117,9 +119,9 @@ void main() {
       // files. If the signature only recorded "cropped or not", the render
       // cache (and FileImage, which caches by path) would keep serving the
       // first crop after the second was applied.
-      final ScanPage first = _page('a').copyWith(
-        croppedPath: '/tmp/s1/a_crop_lx1.jpg',
-      );
+      final ScanPage first = _page(
+        'a',
+      ).copyWith(croppedPath: '/tmp/s1/a_crop_lx1.jpg');
       final ScanPage second = first.copyWith(
         croppedPath: '/tmp/s1/a_crop_lx2.jpg',
       );
@@ -132,9 +134,9 @@ void main() {
     });
 
     test('render signature is filename-safe and keeps the page-id prefix', () {
-      final ScanPage page = _page('a').copyWith(
-        croppedPath: r'C:\tmp\s1\a_crop-weird name.jpg',
-      );
+      final ScanPage page = _page(
+        'a',
+      ).copyWith(croppedPath: r'C:\tmp\s1\a_crop-weird name.jpg');
       final String signature = page.renderSignature;
 
       expect(signature, startsWith('a-'));

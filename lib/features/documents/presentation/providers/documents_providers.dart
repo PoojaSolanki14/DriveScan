@@ -10,6 +10,7 @@ import 'package:drivescan/core/storage/storage_provider.dart';
 import 'package:drivescan/core/utils/app_logger.dart';
 import 'package:drivescan/features/auth/presentation/providers/auth_providers.dart';
 import 'package:drivescan/features/pdf/domain/entities/pdf_document_model.dart';
+import 'package:drivescan/features/pdf/services/local_file_resolver.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 /// Every PDF saved on this device, newest first.
@@ -18,6 +19,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 /// are created from the scanner flow, which knows nothing about this list.
 final FutureProvider<List<StoredFile>> documentsProvider =
     FutureProvider.autoDispose<List<StoredFile>>((Ref ref) async {
+      await ref.watch(vaultMaintenanceProvider.future);
       final List<StoredFile> all = await ref
           .watch(localStorageProvider)
           .listAll();
@@ -25,6 +27,91 @@ final FutureProvider<List<StoredFile>> documentsProvider =
           .where((StoredFile f) => f.mimeType == 'application/pdf')
           .toList(growable: false);
     });
+
+/// A folder in the library and the documents directly inside it.
+class DocumentFolder {
+  const DocumentFolder({required this.folder, required this.files});
+
+  final StorageFolder folder;
+
+  /// Newest first, as [documentsProvider] orders them.
+  final List<StoredFile> files;
+
+  /// Folders from before user folders existed are year/month pairs; they
+  /// read as "2026 / September".
+  String get name => folder.segments.join(' / ');
+}
+
+/// The library split the way the Documents tab shows it — and the way Google
+/// Drive shows it, since uploads keep each document's folder.
+class DocumentLibrary {
+  const DocumentLibrary({
+    required this.all,
+    required this.folders,
+    required this.unfiled,
+  });
+
+  final List<StoredFile> all;
+
+  /// Alphabetical, including folders that are still empty.
+  final List<DocumentFolder> folders;
+
+  /// Documents saved at the top level, outside any folder.
+  final List<StoredFile> unfiled;
+}
+
+final FutureProvider<DocumentLibrary> documentLibraryProvider =
+    FutureProvider.autoDispose<DocumentLibrary>((Ref ref) async {
+      final List<StoredFile> all = await ref.watch(documentsProvider.future);
+      final List<StorageFolder> empty = await ref
+          .watch(localStorageProvider)
+          .listEmptyFolders();
+
+      final Map<String, DocumentFolder> byPath = <String, DocumentFolder>{};
+      final List<StoredFile> unfiled = <StoredFile>[];
+      for (final StoredFile file in all) {
+        if (file.folder.isRoot) {
+          unfiled.add(file);
+          continue;
+        }
+        final String key = file.folder.segments.join('/');
+        final DocumentFolder? existing = byPath[key];
+        byPath[key] = DocumentFolder(
+          folder: file.folder,
+          files: <StoredFile>[...?existing?.files, file],
+        );
+      }
+      for (final StorageFolder folder in empty) {
+        byPath.putIfAbsent(
+          folder.segments.join('/'),
+          () => DocumentFolder(folder: folder, files: const <StoredFile>[]),
+        );
+      }
+
+      final List<DocumentFolder> folders = byPath.values.toList()
+        ..sort(
+          (DocumentFolder a, DocumentFolder b) =>
+              a.name.toLowerCase().compareTo(b.name.toLowerCase()),
+        );
+      return DocumentLibrary(all: all, folders: folders, unfiled: unfiled);
+    });
+
+/// One-time housekeeping for encryption at rest, run before the library is
+/// first shown: removes decrypted copies left over from earlier shares, and
+/// encrypts documents saved by versions that predate encryption.
+///
+/// Not autoDispose, so it runs once per process. Never throws — a failure
+/// here must not hide the library.
+final FutureProvider<void> vaultMaintenanceProvider = FutureProvider<void>((
+  Ref ref,
+) async {
+  try {
+    await ref.read(localFileResolverProvider).purgeSharedCopies();
+    await ref.read(localStorageProvider).encryptLegacyFiles();
+  } on Object catch (error, stackTrace) {
+    AppLogger.w('Vault maintenance failed', error, stackTrace);
+  }
+});
 
 /// Wraps a file from the library in the model the PDF screens expect.
 ///

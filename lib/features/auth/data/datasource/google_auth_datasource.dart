@@ -219,10 +219,28 @@ class GoogleAuthDataSource implements DriveAccessTokenSource {
   ) {
     final String detail = error.description ?? error.toString();
 
+    // Credential Manager reports a misconfigured OAuth client (unregistered
+    // SHA-1, wrong package) as `canceled`, indistinguishable from the user
+    // closing the sheet. The description is the only clue — e.g.
+    // "[16] Account reauth failed" — so it is always logged. It carries SDK
+    // codes, not account details.
+    AppLogger.d('Google sign-in ended: ${error.code.name} — $detail');
+
     // The 7.x enum name *is* the code. Mapping it straight through keeps
     // failure.dart matching on the vocabulary the plugin actually emits, not
     // on 6.x PlatformException strings that can no longer occur.
     return switch (error.code) {
+      // "[16] Account reauth failed" arrives as `canceled`, but the user
+      // picked an account — Google rejected the app's OAuth setup. Surfacing
+      // it as a config error shows a message instead of silently doing
+      // nothing, which is what a real cancel does.
+      GoogleSignInExceptionCode.canceled when detail.contains('[16]') =>
+        GoogleSignInFailedException(
+          detail,
+          code: GoogleSignInExceptionCode.clientConfigurationError.name,
+          cause: error,
+          stackTrace: stackTrace,
+        ),
       GoogleSignInExceptionCode.canceled => const SignInCancelledException(),
 
       // "Interrupted" covers the user swiping the Credential Manager sheet

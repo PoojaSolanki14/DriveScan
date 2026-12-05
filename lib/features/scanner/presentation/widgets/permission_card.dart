@@ -60,9 +60,9 @@ class PermissionCard extends StatelessWidget {
               const SizedBox(height: 12),
               Text(
                 permanent
-                    ? 'DriveScan needs the camera to scan documents. Turn it '
+                    ? 'Drive Scan needs the camera to scan documents. Turn it '
                           'on in Settings, then come back.'
-                    : 'DriveScan uses the camera only to scan the documents '
+                    : 'Drive Scan uses the camera only to scan the documents '
                           'you choose. Nothing is captured until you tap the '
                           'shutter.',
                 style: theme.textTheme.bodyMedium?.copyWith(

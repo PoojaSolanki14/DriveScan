@@ -2,10 +2,12 @@ import 'dart:async';
 
 import 'package:drivescan/core/storage/storage_provider.dart';
 import 'package:drivescan/core/widgets/inline_error_banner.dart';
+import 'package:drivescan/core/widgets/motion.dart';
+import 'package:drivescan/features/documents/presentation/widgets/folder_picker.dart';
 import 'package:drivescan/features/pdf/domain/entities/pdf_document_model.dart';
 import 'package:drivescan/features/pdf/domain/entities/pdf_overlay.dart';
 import 'package:drivescan/features/pdf/presentation/providers/pdf_providers.dart';
-import 'package:drivescan/features/pdf/presentation/screens/pdf_preview_screen.dart';
+import 'package:drivescan/features/pdf/presentation/screens/save_success_screen.dart';
 import 'package:drivescan/features/pdf/presentation/widgets/quality_selector.dart';
 import 'package:drivescan/features/pdf/presentation/widgets/signature_pad.dart';
 import 'package:drivescan/features/pdf/services/pdf_service.dart';
@@ -14,12 +16,13 @@ import 'package:drivescan/features/scanner/presentation/providers/scanner_provid
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart';
 
-/// Name the document, choose quality, add a watermark or signature, save.
+/// Name it, pick where it goes, save.
 ///
-/// One screen rather than a wizard: every field has a working default, so the
-/// fast path is "tap Save" and the rest only exists for the user who wants it.
+/// Everything has a working default, so the fast path is "tap Save". Quality
+/// is three plain choices. Watermark and signature exist, but under "More
+/// options", closed — the person who needs them will look; the person who
+/// doesn't is never asked to understand them.
 class ExportScreen extends ConsumerStatefulWidget {
   const ExportScreen({super.key});
 
@@ -30,6 +33,7 @@ class ExportScreen extends ConsumerStatefulWidget {
 class _ExportScreenState extends ConsumerState<ExportScreen> {
   late final TextEditingController _nameController;
   final SignaturePadController _signatureController = SignaturePadController();
+  bool _moreOptions = false;
 
   @override
   void initState() {
@@ -55,6 +59,8 @@ class _ExportScreenState extends ConsumerState<ExportScreen> {
       return;
     }
 
+    unawaited(HapticFeedback.mediumImpact());
+
     // Clear the scan only after the PDF is safely written — losing the pages
     // because a save failed would be unrecoverable.
     await ref.read(scannerSessionProvider.notifier).discard();
@@ -62,15 +68,35 @@ class _ExportScreenState extends ConsumerState<ExportScreen> {
       return;
     }
 
-    await Navigator.of(context).pushReplacement(
+    // Leave the whole scan flow, not just this screen. The multi-page editor
+    // is still below us on the root navigator and, with the session now
+    // discarded, renders its "No pages yet" state. Popping it also completes
+    // `startScan`, which is what refreshes the document library.
+    final NavigatorState navigator = Navigator.of(context);
+    navigator
+      ..pop() // this screen
+      ..pop(); // the multi-page editor
+    await navigator.push(
       MaterialPageRoute<void>(
-        builder: (_) => PdfPreviewScreen(document: document),
+        builder: (_) => SaveSuccessScreen(document: document),
       ),
     );
   }
 
+  Future<void> _pickFolder() async {
+    final StorageFolder? chosen = await showFolderPicker(
+      context,
+      title: 'Save in',
+      current: ref.read(pdfExportProvider).folder,
+    );
+    if (chosen != null) {
+      ref.read(pdfExportProvider.notifier).setFolder(chosen);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
+    final ThemeData theme = Theme.of(context);
     final List<ScanPage> pages = ref.watch(scanPagesProvider);
     final PdfExportSettings settings = ref.watch(pdfExportProvider);
     final ExportState exportState = ref.watch(pdfExportRunnerProvider);
@@ -78,6 +104,8 @@ class _ExportScreenState extends ConsumerState<ExportScreen> {
     // Said up front rather than discovered on tap; the runner enforces the
     // same limit.
     final bool tooManyPages = pages.length > PdfService.maxPdfPages;
+    final bool hasExtras =
+        settings.watermark != null || settings.signaturePng != null;
 
     // Leaving mid-export used to strand the result: the export kept running,
     // then _save found the screen unmounted and returned before discarding
@@ -91,7 +119,7 @@ class _ExportScreenState extends ConsumerState<ExportScreen> {
         body: AbsorbPointer(
           absorbing: isExporting,
           child: ListView(
-            padding: const EdgeInsets.fromLTRB(20, 12, 20, 120),
+            padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
             children: <Widget>[
               if (exportState is ExportFailed) ...<Widget>[
                 InlineErrorBanner(
@@ -102,27 +130,21 @@ class _ExportScreenState extends ConsumerState<ExportScreen> {
                 ),
                 const SizedBox(height: 20),
               ],
-
-              _DocumentSummary(
-                pageCount: pages.length,
-                folder: StorageFolder.forDate(DateTime.now()),
-              ),
               if (tooManyPages) ...<Widget>[
-                const SizedBox(height: 12),
                 const InlineErrorBanner(failure: tooManyPagesFailure),
+                const SizedBox(height: 20),
               ],
-              const SizedBox(height: 24),
 
               TextField(
                 controller: _nameController,
                 textCapitalization: TextCapitalization.sentences,
                 decoration: const InputDecoration(
-                  labelText: 'Document name',
-                  border: OutlineInputBorder(),
+                  labelText: 'Name',
+                  helperText: 'You can change this later.',
                   suffixText: '.pdf',
                 ),
-                // Characters no filesystem accepts. Blocking them at the keyboard
-                // is clearer than silently rewriting the name on save.
+                // Characters no filesystem accepts. Blocking them at the
+                // keyboard is clearer than silently rewriting the name on save.
                 inputFormatters: <TextInputFormatter>[
                   FilteringTextInputFormatter.deny(RegExp(r'[<>:"/\\|?*]')),
                   LengthLimitingTextInputFormatter(120),
@@ -130,41 +152,76 @@ class _ExportScreenState extends ConsumerState<ExportScreen> {
                 onChanged: (String value) =>
                     ref.read(pdfExportProvider.notifier).setTitle(value),
               ),
-              const SizedBox(height: 24),
+              const SizedBox(height: 16),
 
-              const QualitySelector(),
-              const SizedBox(height: 24),
+              _FolderTile(folder: settings.folder, onTap: _pickFolder),
+              const SizedBox(height: 28),
 
-              _WatermarkSection(
-                watermark: settings.watermark,
-                onChanged: (WatermarkSettings? value) =>
-                    ref.read(pdfExportProvider.notifier).setWatermark(value),
+              Text('Quality', style: theme.textTheme.titleMedium),
+              const SizedBox(height: 4),
+              Text(
+                'Sharper means a bigger file. Balanced is right for almost '
+                'everything.',
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
               ),
               const SizedBox(height: 12),
+              const QualitySelector(),
+              const SizedBox(height: 16),
 
-              _SignatureSection(
-                controller: _signatureController,
-                hasSignature: settings.signaturePng != null,
-                onCleared: () => ref
-                    .read(pdfExportProvider.notifier)
-                    .setSignature(png: null, placement: null),
-                onCaptured: (Uint8List png, double aspectRatio) {
-                  // Match the placement box to the ink's own aspect so the
-                  // signature is not stretched when it lands on the page.
-                  const double width = 0.34;
-                  ref
-                      .read(pdfExportProvider.notifier)
-                      .setSignature(
-                        png: png,
-                        placement: SignaturePlacement(
-                          pageIndex: 0,
-                          x: 0.58,
-                          y: 0.78,
-                          width: width,
-                          height: (width / aspectRatio).clamp(0.04, 0.3),
-                        ).clampedToPage(),
-                      );
-                },
+              _MoreOptionsToggle(
+                expanded: _moreOptions,
+                badge: hasExtras,
+                onChanged: (bool value) => setState(() => _moreOptions = value),
+              ),
+              AnimatedSize(
+                duration: Motion.medium,
+                curve: Motion.emphasized,
+                alignment: Alignment.topCenter,
+                child: !_moreOptions && !hasExtras
+                    ? const SizedBox(width: double.infinity)
+                    : Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: <Widget>[
+                          const SizedBox(height: 12),
+                          _WatermarkSection(
+                            watermark: settings.watermark,
+                            onChanged: (WatermarkSettings? value) => ref
+                                .read(pdfExportProvider.notifier)
+                                .setWatermark(value),
+                          ),
+                          const SizedBox(height: 12),
+                          _SignatureSection(
+                            controller: _signatureController,
+                            hasSignature: settings.signaturePng != null,
+                            onCleared: () => ref
+                                .read(pdfExportProvider.notifier)
+                                .setSignature(png: null, placement: null),
+                            onCaptured: (Uint8List png, double aspectRatio) {
+                              // Match the placement box to the ink's own
+                              // aspect so the signature is not stretched
+                              // when it lands on the page.
+                              const double width = 0.34;
+                              ref
+                                  .read(pdfExportProvider.notifier)
+                                  .setSignature(
+                                    png: png,
+                                    placement: SignaturePlacement(
+                                      pageIndex: 0,
+                                      x: 0.58,
+                                      y: 0.78,
+                                      width: width,
+                                      height: (width / aspectRatio).clamp(
+                                        0.04,
+                                        0.3,
+                                      ),
+                                    ).clampedToPage(),
+                                  );
+                            },
+                          ),
+                        ],
+                      ),
               ),
             ],
           ),
@@ -179,78 +236,94 @@ class _ExportScreenState extends ConsumerState<ExportScreen> {
   }
 }
 
-class _DocumentSummary extends StatelessWidget {
-  const _DocumentSummary({required this.pageCount, required this.folder});
+/// Where the PDF goes, as a tappable row. The same folder is used in Google
+/// Drive, which is the one fact worth stating here.
+class _FolderTile extends StatelessWidget {
+  const _FolderTile({required this.folder, required this.onTap});
 
-  final int pageCount;
   final StorageFolder folder;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
+    final ThemeData theme = Theme.of(context);
+    final ColorScheme scheme = theme.colorScheme;
+
     return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          children: <Widget>[
-            _SummaryRow(
-              icon: Icons.description_outlined,
-              label: 'Pages',
-              value: '$pageCount',
-            ),
-            const SizedBox(height: 10),
-            _SummaryRow(
-              icon: Icons.event_outlined,
-              label: 'Date',
-              value: DateFormat.yMMMd().format(DateTime.now()),
-            ),
-            const SizedBox(height: 10),
-            _SummaryRow(
-              icon: Icons.folder_outlined,
-              label: 'Folder',
-              value: 'DriveScan / ${folder.displayPath}',
-            ),
-          ],
+      child: ListTile(
+        onTap: onTap,
+        leading: Container(
+          width: 40,
+          height: 40,
+          decoration: BoxDecoration(
+            color: scheme.primaryContainer,
+            borderRadius: BorderRadius.circular(12),
+          ),
+          child: Icon(Icons.folder_rounded, color: scheme.onPrimaryContainer),
         ),
+        title: const Text('Save in'),
+        subtitle: Text(
+          folder.isRoot ? 'Documents (no folder)' : folder.segments.join(' / '),
+        ),
+        trailing: TextButton(onPressed: onTap, child: const Text('Change')),
       ),
     );
   }
 }
 
-class _SummaryRow extends StatelessWidget {
-  const _SummaryRow({
-    required this.icon,
-    required this.label,
-    required this.value,
+class _MoreOptionsToggle extends StatelessWidget {
+  const _MoreOptionsToggle({
+    required this.expanded,
+    required this.badge,
+    required this.onChanged,
   });
 
-  final IconData icon;
-  final String label;
-  final String value;
+  final bool expanded;
+
+  /// True when a watermark or signature is already set, so the row cannot
+  /// be collapsed into hiding something that will appear on the document.
+  final bool badge;
+  final ValueChanged<bool> onChanged;
 
   @override
   Widget build(BuildContext context) {
     final ThemeData theme = Theme.of(context);
+    final bool open = expanded || badge;
 
-    return Row(
-      children: <Widget>[
-        Icon(icon, size: 18, color: theme.colorScheme.onSurfaceVariant),
-        const SizedBox(width: 12),
-        Text(
-          label,
-          style: theme.textTheme.bodyMedium?.copyWith(
-            color: theme.colorScheme.onSurfaceVariant,
-          ),
+    return InkWell(
+      onTap: badge ? null : () => onChanged(!expanded),
+      borderRadius: BorderRadius.circular(12),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 10),
+        child: Row(
+          children: <Widget>[
+            Icon(
+              Icons.tune_rounded,
+              size: 20,
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text('More options', style: theme.textTheme.titleSmall),
+            ),
+            Text(
+              badge ? 'In use' : (open ? 'Hide' : 'Watermark, signature'),
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            ),
+            if (!badge)
+              AnimatedRotation(
+                turns: open ? 0.5 : 0,
+                duration: Motion.short,
+                child: Icon(
+                  Icons.expand_more_rounded,
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+              ),
+          ],
         ),
-        const Spacer(),
-        Flexible(
-          child: Text(
-            value,
-            style: theme.textTheme.bodyMedium,
-            textAlign: TextAlign.end,
-            overflow: TextOverflow.ellipsis,
-          ),
-        ),
-      ],
+      ),
     );
   }
 }
@@ -307,8 +380,11 @@ class _WatermarkSectionState extends State<_WatermarkSection> {
         children: <Widget>[
           SwitchListTile(
             value: enabled,
+            secondary: const Icon(Icons.branding_watermark_outlined),
             title: const Text('Watermark'),
-            subtitle: const Text('Stamped onto every page'),
+            subtitle: const Text(
+              'Faint text across every page, like "CONFIDENTIAL".',
+            ),
             onChanged: (bool value) => onChanged(
               value ? const WatermarkSettings(text: 'CONFIDENTIAL') : null,
             ),
@@ -322,6 +398,7 @@ class _WatermarkSectionState extends State<_WatermarkSection> {
                 children: <Widget>[
                   Wrap(
                     spacing: 8,
+                    runSpacing: 4,
                     children: WatermarkSettings.presets
                         .map(
                           (String preset) => ChoiceChip(
@@ -337,8 +414,7 @@ class _WatermarkSectionState extends State<_WatermarkSection> {
                   TextField(
                     controller: _textController,
                     decoration: InputDecoration(
-                      labelText: 'Watermark text',
-                      border: const OutlineInputBorder(),
+                      labelText: 'Or type your own',
                       // The built-in PDF fonts are Latin-1 only. Saying so
                       // beats rendering a row of boxes into a saved document.
                       errorText: watermarkError(watermark),
@@ -348,7 +424,7 @@ class _WatermarkSectionState extends State<_WatermarkSection> {
                         onChanged(watermark.copyWith(text: value)),
                   ),
                   const SizedBox(height: 16),
-                  Text('Opacity', style: theme.textTheme.labelMedium),
+                  Text('How visible', style: theme.textTheme.labelMedium),
                   Slider(
                     value: watermark.opacity,
                     min: 0.05,
@@ -358,10 +434,11 @@ class _WatermarkSectionState extends State<_WatermarkSection> {
                     onChanged: (double value) =>
                         onChanged(watermark.copyWith(opacity: value)),
                   ),
-                  Text('Position', style: theme.textTheme.labelMedium),
+                  Text('Where on the page', style: theme.textTheme.labelMedium),
                   const SizedBox(height: 8),
                   Wrap(
                     spacing: 8,
+                    runSpacing: 4,
                     children: WatermarkPosition.values
                         .map(
                           (WatermarkPosition position) => ChoiceChip(
@@ -384,11 +461,11 @@ class _WatermarkSectionState extends State<_WatermarkSection> {
   }
 
   String _positionLabel(WatermarkPosition position) => switch (position) {
-    WatermarkPosition.diagonal => 'Diagonal',
-    WatermarkPosition.centre => 'Centre',
+    WatermarkPosition.diagonal => 'Across the page',
+    WatermarkPosition.centre => 'Middle',
     WatermarkPosition.topLeft => 'Top left',
     WatermarkPosition.bottomRight => 'Bottom right',
-    WatermarkPosition.footer => 'Footer',
+    WatermarkPosition.footer => 'Small, at the bottom',
   };
 }
 
@@ -432,11 +509,12 @@ class _SignatureSectionState extends State<_SignatureSection> {
         children: <Widget>[
           SwitchListTile(
             value: _expanded || widget.hasSignature,
+            secondary: const Icon(Icons.draw_rounded),
             title: const Text('Signature'),
             subtitle: Text(
               widget.hasSignature
-                  ? 'Added to page 1'
-                  : 'Draw a signature to place on the first page',
+                  ? 'Added to the first page, bottom right.'
+                  : 'Sign with your finger. It goes on the first page.',
             ),
             onChanged: (bool value) {
               setState(() => _expanded = value);
@@ -480,7 +558,7 @@ class _SignatureSectionState extends State<_SignatureSection> {
                       FilledButton.tonal(
                         onPressed: widget.controller.isNotEmpty ? _apply : null,
                         child: Text(
-                          widget.hasSignature ? 'Update' : 'Add to document',
+                          widget.hasSignature ? 'Update' : 'Use this',
                         ),
                       ),
                     ],
@@ -508,22 +586,30 @@ class _SaveBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return SafeArea(
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
-        child: FilledButton.icon(
-          onPressed: isExporting ? null : onSave,
-          icon: isExporting
-              ? const SizedBox(
-                  width: 18,
-                  height: 18,
-                  child: CircularProgressIndicator(strokeWidth: 2),
-                )
-              : const Icon(Icons.save_alt_rounded),
-          label: Text(
-            isExporting
-                ? 'Creating PDF…'
-                : 'Save PDF  ·  $pageCount page${pageCount == 1 ? '' : 's'}',
+    final ColorScheme scheme = Theme.of(context).colorScheme;
+
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: scheme.surface,
+        border: Border(top: BorderSide(color: scheme.outlineVariant)),
+      ),
+      child: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 10, 20, 12),
+          child: FilledButton.icon(
+            onPressed: isExporting ? null : onSave,
+            icon: isExporting
+                ? const SizedBox(
+                    width: 18,
+                    height: 18,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : const Icon(Icons.check_rounded),
+            label: Text(
+              isExporting
+                  ? 'Making your PDF…'
+                  : 'Save  ·  $pageCount ${pageCount == 1 ? 'page' : 'pages'}',
+            ),
           ),
         ),
       ),

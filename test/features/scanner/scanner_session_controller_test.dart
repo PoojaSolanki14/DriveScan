@@ -108,8 +108,7 @@ void main() {
       container.read(scannerSessionProvider.notifier);
 
   List<ScanPage> pages() =>
-      container.read(scannerSessionProvider).value?.pages ??
-      const <ScanPage>[];
+      container.read(scannerSessionProvider).value?.pages ?? const <ScanPage>[];
 
   test('two overlapping captures both land (double shutter)', () async {
     // The first capture is still copying when the second arrives. Before the

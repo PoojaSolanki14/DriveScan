@@ -14,7 +14,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 class ThemeController extends AsyncNotifier<ThemeMode> {
   @override
   FutureOr<ThemeMode> build() async {
-    final SecureStorageService storage = ref.watch(secureStorageServiceProvider);
+    final SecureStorageService storage = ref.watch(
+      secureStorageServiceProvider,
+    );
     final String? stored = await storage.read(AppConstants.kThemeModeKey);
     return _decode(stored);
   }

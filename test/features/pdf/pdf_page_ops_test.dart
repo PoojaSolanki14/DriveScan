@@ -163,9 +163,7 @@ void main() {
 
   group('splitIntoPages', () {
     test('produces one single-page document per page', () async {
-      final List<Uint8List> parts = await ops.splitIntoPages(
-        await buildPdf(3),
-      );
+      final List<Uint8List> parts = await ops.splitIntoPages(await buildPdf(3));
 
       expect(parts.length, 3);
       for (final Uint8List part in parts) {
@@ -177,10 +175,7 @@ void main() {
   group('canOpen', () {
     test('accepts a real PDF and rejects rubbish', () async {
       expect(await ops.canOpen(await buildPdf(1)), isTrue);
-      expect(
-        await ops.canOpen(Uint8List.fromList(<int>[0, 1, 2, 3])),
-        isFalse,
-      );
+      expect(await ops.canOpen(Uint8List.fromList(<int>[0, 1, 2, 3])), isFalse);
     });
   });
 }

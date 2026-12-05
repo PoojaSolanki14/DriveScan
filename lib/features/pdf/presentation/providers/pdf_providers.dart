@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:drivescan/core/errors/failure.dart';
 import 'package:drivescan/core/exceptions/app_exception.dart';
 import 'package:drivescan/core/storage/local_storage_provider.dart';
+import 'package:drivescan/core/storage/storage_provider.dart';
 import 'package:drivescan/core/utils/app_logger.dart';
 import 'package:drivescan/features/pdf/data/repository/pdf_repository_impl.dart';
 import 'package:drivescan/features/pdf/domain/entities/pdf_document_model.dart';
@@ -34,6 +35,7 @@ class PdfExportSettings {
     this.watermark,
     this.signaturePng,
     this.signaturePlacement,
+    this.folder = StorageFolder.root,
   });
 
   final String title;
@@ -42,6 +44,10 @@ class PdfExportSettings {
   final WatermarkSettings? watermark;
   final List<int>? signaturePng;
   final SignaturePlacement? signaturePlacement;
+
+  /// Where the PDF is saved — and, since uploads keep the folder, where it
+  /// lands in Google Drive. Root means "not in a folder".
+  final StorageFolder folder;
 
   PdfExportOptions get options => PdfExportOptions(
     watermark: watermark,
@@ -58,6 +64,7 @@ class PdfExportSettings {
     List<int>? signaturePng,
     SignaturePlacement? signaturePlacement,
     bool clearSignature = false,
+    StorageFolder? folder,
   }) {
     return PdfExportSettings(
       title: title ?? this.title,
@@ -68,6 +75,7 @@ class PdfExportSettings {
       signaturePlacement: clearSignature
           ? null
           : (signaturePlacement ?? this.signaturePlacement),
+      folder: folder ?? this.folder,
     );
   }
 }
@@ -75,8 +83,15 @@ class PdfExportSettings {
 /// Drives the export screen.
 class PdfExportController extends Notifier<PdfExportSettings> {
   @override
-  PdfExportSettings build() =>
-      PdfExportSettings(title: suggestDocumentName(DateTime.now()));
+  PdfExportSettings build() => _fresh();
+
+  PdfExportSettings _fresh() => PdfExportSettings(
+    title: suggestDocumentName(DateTime.now()),
+    folder: ref.read(scanTargetFolderProvider),
+  );
+
+  void setFolder(StorageFolder folder) =>
+      state = state.copyWith(folder: folder);
 
   void setTitle(String title) => state = state.copyWith(title: title);
 
@@ -85,6 +100,13 @@ class PdfExportController extends Notifier<PdfExportSettings> {
 
   void setCompression(CompressionLevel compression) =>
       state = state.copyWith(compression: compression);
+
+  /// Sets quality and compression together from one of the three choices
+  /// the save screen offers.
+  void setPreset(SavePreset preset) => state = state.copyWith(
+    quality: preset.quality,
+    compression: preset.compression,
+  );
 
   void setWatermark(WatermarkSettings? watermark) => state = watermark == null
       ? state.copyWith(clearWatermark: true)
@@ -95,12 +117,29 @@ class PdfExportController extends Notifier<PdfExportSettings> {
     required SignaturePlacement? placement,
   }) => png == null
       ? state = state.copyWith(clearSignature: true)
-      : state = state.copyWith(signaturePng: png, signaturePlacement: placement);
+      : state = state.copyWith(
+          signaturePng: png,
+          signaturePlacement: placement,
+        );
 
   /// Resets for a new document.
-  void reset() =>
-      state = PdfExportSettings(title: suggestDocumentName(DateTime.now()));
+  void reset() => state = _fresh();
 }
+
+/// The folder a scan should be saved into, set by whoever starts the scan:
+/// a folder's own screen presets that folder, Home presets none. The export
+/// screen still lets the user change it.
+class ScanTargetFolder extends Notifier<StorageFolder> {
+  @override
+  StorageFolder build() => StorageFolder.root;
+
+  void set(StorageFolder folder) => state = folder;
+}
+
+final NotifierProvider<ScanTargetFolder, StorageFolder>
+scanTargetFolderProvider = NotifierProvider<ScanTargetFolder, StorageFolder>(
+  ScanTargetFolder.new,
+);
 
 final NotifierProvider<PdfExportController, PdfExportSettings>
 pdfExportProvider = NotifierProvider<PdfExportController, PdfExportSettings>(
@@ -149,10 +188,10 @@ final estimatedSizeProvider = FutureProvider.family<int, EstimateKey>((
   }
 
   return repository.estimateSize(
-        pages: pages,
-        quality: key.quality,
-        compression: key.compression,
-      );
+    pages: pages,
+    quality: key.quality,
+    compression: key.compression,
+  );
 }, isAutoDispose: true);
 
 /// The result of an export.
@@ -231,6 +270,7 @@ class PdfExportRunner extends Notifier<ExportState> {
             quality: settings.quality,
             compression: settings.compression,
             options: settings.options,
+            folder: settings.folder,
           );
 
       AppLogger.i(
@@ -283,10 +323,11 @@ String? watermarkError(WatermarkSettings? watermark) {
 
 /// Bytes of a stored document, for the viewer.
 final documentBytesProvider =
-    FutureProvider.family<Uint8List, PdfDocumentModel>((
-      Ref ref,
-      PdfDocumentModel document,
-    ) => ref.watch(pdfRepositoryProvider).bytesOf(document), isAutoDispose: true);
+    FutureProvider.family<Uint8List, PdfDocumentModel>(
+      (Ref ref, PdfDocumentModel document) =>
+          ref.watch(pdfRepositoryProvider).bytesOf(document),
+      isAutoDispose: true,
+    );
 
 /// A filename the user will usually accept unchanged.
 ///
