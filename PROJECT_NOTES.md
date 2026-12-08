@@ -28,19 +28,11 @@ Written 2026-12-05 for a future AI assistant with no other context. Everything h
   - `lib/core/utils/app_logger.dart:34`: "Phase 9: forward to Crashlytics here."
   - `lib/main.dart:17`: zone and error handlers will point at Crashlytics in Phase 9.
   - `lib/features/scanner/domain/entities/scan_filter.dart:17`: B&W filter "destined for OCR in Phase 5".
-- **Git state:** there is one commit, `2496b71` "DriveScan: document scanner with PDF export and Google Drive upload". About 130 working-tree changes are **uncommitted**. Several of them are whole features or files that git does not track yet:
-  - `lib/app/app_shell.dart`
-  - `lib/core/security/` (encryption)
-  - `lib/features/settings/`
-  - `lib/features/documents/presentation/widgets/`
-  - `document_actions.dart`
-  - `folder_screen.dart`
-  - `save_success_screen.dart`
-  - `tool/`
-  - new launcher icons
-  - several tests
-
-  **Commit these before doing anything else.** Do not commit `android/key.properties`; `.gitignore` already excludes it.
+- **Git state (2026-12-08):** all work is committed and pushed to
+  https://github.com/PoojaSolanki14/DriveScan (branch `main`). The Firebase
+  config files (`google-services.json`, `GoogleService-Info.plist`,
+  `lib/firebase_options.dart`) are git-ignored and were never pushed; recreate
+  them with `flutterfire configure`.
 
 ---
 

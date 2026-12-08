@@ -54,3 +54,12 @@ app.*.map.json
 # would rather track them.
 *.freezed.dart
 *.g.dart
+
+# Firebase config — recreate with `flutterfire configure`
+android/app/google-services.json
+ios/Runner/GoogleService-Info.plist
+macos/Runner/GoogleService-Info.plist
+lib/firebase_options.dart
+
+# Local Claude Code settings
+.claude/

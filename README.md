@@ -1,33 +1,251 @@
-# DriveScan
+# DriveScan 📄➜☁️
 
-Scan documents to PDF and save them straight to Google Drive.
+**Scan documents to PDF and save them straight to Google Drive.**
 
-**Status: Phase 4 complete** — foundation, Google authentication, the document
-scanner, the PDF engine, a document library, and Google Drive upload.
+DriveScan is a Flutter document scanner for Android (iOS-ready). Scan pages with
+automatic edge detection, clean them up, export a compressed PDF, keep it in an
+**encrypted** on-device library, and upload it to your Google Drive.
+
+**Status:** Phase 4 complete — sign-in, scanner, PDF engine, document library,
+Google Drive upload, encrypted storage, settings.
 
 ---
 
-## Requirements
+## Download the app
 
-| Tool    | Version                                    |
-| ------- | ------------------------------------------ |
-| Flutter | 3.44.8 stable (Dart 3.12+ — a hard floor)  |
-| JDK     | 17                                         |
-| Android | minSdk 23                                  |
+**[`release/drivescan-v1.0.0.apk`](release/drivescan-v1.0.0.apk)** — v1.0.0, Android 6.0+.
+
+1. Download the APK on your Android phone.
+2. Open it and allow **Install unknown apps** when asked.
+3. Open **Drive Scan** and tap **Continue with Google**.
+
+> **Sign-in note:** while the Google OAuth consent screen is in *Testing* mode,
+> only Google accounts added as **test users** can sign in and connect Drive.
+> Add testers in Google Cloud Console → *APIs & Services → OAuth consent screen
+> → Test users*, or publish the consent screen.
+
+---
+
+## Contents
+
+1. [Features](#features)
+2. [How to use](#how-to-use)
+3. [Setting up the project](#setting-up-the-project)
+4. [Building an APK](#building-an-apk)
+5. [Troubleshooting](#troubleshooting)
+6. [Command cheat sheet](#command-cheat-sheet)
+7. [Architecture](#architecture) and the technical sections after it
+   (authentication, scanner, PDF engine, Google Drive, testing, roadmap)
+
+---
+
+## Features
+
+**Scanning**
+* Google **ML Kit document scanner** on Android — auto capture, live edge
+  detection, automatic perspective correction
+* In-app camera fallback with flash, camera switch and **gallery import**
+* Manual **crop** with true perspective (homography) correction
+* **Multi-page**: add, reorder, rotate, duplicate, delete pages
+* **7 filters**: Original, Auto, Black & white, Gray, Photo, Receipt, Sharper text
+* Non-destructive editing — the original photo is never changed
+
+**PDF**
+* Export with presets: *Best quality / Balanced / Smallest file*, with an
+  estimated file size
+* Optional **text watermark** and **drawn signature**
+* Built-in **PDF viewer**, **print** (AirPrint / Mopria), **share**, **open in
+  another app**
+* **Page editor** for saved PDFs: reorder, delete, duplicate, extract —
+  lossless (text stays selectable)
+
+**Library & Drive**
+* **Documents** tab with **folders** and **search**
+* Per-document actions: open, share, save to Drive, move, rename, delete
+* **Google Drive upload** into `DriveScan/<folder>/` — re-saving updates the
+  same Drive file (version history kept)
+* Uses only the `drive.file` scope — the app can see **only files it created**
+
+**Privacy & security**
+* Documents **encrypted at rest** with AES-256-GCM; the key lives in the
+  Android Keystore / iOS Keychain
+* Screenshots and the Recents preview are blocked (`FLAG_SECURE`)
+* App backup disabled; no tokens stored by the app
+* Works **offline** — the device copy is primary, Drive is optional
+
+**Other:** light / dark / system theme, Google sign-in via Firebase.
+
+---
+
+## How to use
+
+1. **Sign in** with *Continue with Google*.
+2. Tap the big **Scan** button in the middle of the bottom bar.
+3. Point the camera at the document — on Android it captures automatically.
+   Add more pages if needed, then tap *Done*/✔.
+4. On the page screen: **crop**, **rotate**, choose a **filter**, **reorder**
+   or delete pages.
+5. Tap **Export**: give it a name, pick a folder and a quality preset
+   (optionally add a watermark or signature), then save.
+6. From the success screen: **View PDF**, **Share**, **Google Drive** or **Done**.
+7. The first time you save to Drive, Google asks for permission — allow it.
+   Files appear in your Drive under **DriveScan/**.
+8. Find everything later in the **Documents** tab. Open a document's action
+   menu to move, rename, share, save to Drive or delete it.
+9. **Settings** (tap your avatar): theme, Drive connection, about, log out.
+
+> Deleting a document in the app does **not** delete its Drive copy.
+
+---
+
+## Setting up the project
+
+### 1. Requirements
+
+| Tool | Version |
+| --- | --- |
+| Flutter | 3.44.8 stable (**Dart 3.12+ required**) |
+| JDK | 17 |
+| Android | minSdk 23 (Android 6.0) |
+| Node.js + Firebase CLI | for `flutterfire configure` and SHA registration |
 
 Dart 3.12 is not optional: `json_serializable` 6.14 and the current
 `build_runner` chain require analyzer ≥10, which ships only with 3.12+.
 
-## Running it
+### 2. Clone and install
 
 ```bash
+git clone https://github.com/PoojaSolanki14/DriveScan.git
+cd DriveScan
 flutter pub get
-dart run build_runner build          # generates *.freezed.dart / *.g.dart
+```
+
+### 3. Firebase config (not in the repo)
+
+The Firebase config files are **git-ignored** so the project's API keys are not
+public. Recreate them once:
+
+```bash
+npm install -g firebase-tools
+firebase login
+dart pub global activate flutterfire_cli
+flutterfire configure --project=drivescan-ps-2026 --platforms=android,ios
+```
+
+This writes `lib/firebase_options.dart`, `android/app/google-services.json` and
+`ios/Runner/GoogleService-Info.plist`. The app will not compile without
+`lib/firebase_options.dart`.
+
+### 4. Generate code
+
+```bash
+dart run build_runner build --delete-conflicting-outputs
+```
+
+Generated `*.freezed.dart` / `*.g.dart` files are git-ignored, so this must run
+once after every fresh clone (and after changing a `@freezed` / `@JsonSerializable`
+model).
+
+### 5. Register your SHA-1 (or Google sign-in fails)
+
+Google matches the Android app by **package name + signing SHA-1**. On a new
+computer, sign-in fails with a misleading *"cancelled"* / `sign_in_failed, 10`
+until that machine's debug SHA-1 is registered:
+
+```bash
+cd android && ./gradlew signingReport          # copy the SHA1 of "debug" (and "release")
+firebase apps:android:sha:create 1:674736211850:android:7077a065c1640343c7aa73 <SHA1> --project drivescan-ps-2026
+firebase apps:android:sha:list   1:674736211850:android:7077a065c1640343c7aa73 --project drivescan-ps-2026
+```
+
+### 6. Google Cloud — one-time Drive setup
+
+1. Google Cloud Console → enable the **Google Drive API** for project
+   `drivescan-ps-2026`.
+2. OAuth consent screen → add scope `https://www.googleapis.com/auth/drive.file`.
+3. While in *Testing*, add every Google account that should sign in as a
+   **test user**.
+
+### 7. Run
+
+```bash
 flutter run
 ```
 
-Generated files are git-ignored, so `build_runner` must run once after a fresh
-clone or the analyzer will report missing `part` files.
+---
+
+## Building an APK
+
+```bash
+flutter build apk --release          # APK → build/app/outputs/flutter-apk/app-release.apk
+flutter build appbundle --release    # AAB for the Play Store
+```
+
+Release signing comes from `android/key.properties` (git-ignored):
+
+```properties
+storeFile=C:/path/to/release.jks
+storePassword=…
+keyAlias=…
+keyPassword=…
+```
+
+If that file is missing, the release build falls back to the **debug** key.
+Whichever key signs the APK, **its SHA-1 must be registered in Firebase**
+(step 5) or Google sign-in will not work in that APK. If you publish through
+Google Play, also register the *Play App Signing* SHA-1 from Play Console.
+
+Keep the `.jks` file and its passwords **outside the repo** and backed up —
+losing it means you can never update the app on Play.
+
+To release a new version, raise `version:` in `pubspec.yaml` first (e.g.
+`1.0.1+2`).
+
+Release builds use R8 (`isMinifyEnabled` + `isShrinkResources`). After
+changing dependencies, test sign-in, scanning, Drive upload and PDF viewing on
+a real release build.
+
+---
+
+## Troubleshooting
+
+| Problem | Fix |
+| --- | --- |
+| Build error: `firebase_options.dart` not found | Run `flutterfire configure` (setup step 3). |
+| Errors about missing `part` / `.freezed.dart` / `.g.dart` | `dart run build_runner build --delete-conflicting-outputs` |
+| Google sign-in says *cancelled* or `sign_in_failed, 10` | The signing SHA-1 is not registered — setup step 5. |
+| Sign-in works but Drive says access denied | Account is not a test user, Drive API not enabled, or `drive.file` scope missing — setup step 6. |
+| Scanner opens the in-app camera instead of Google's | ML Kit / Google Play services unavailable on that phone; the fallback is expected. |
+| "App not installed" when updating | The installed copy was signed with a different key — uninstall it first. |
+| Documents unreadable after reinstall | The encryption key is lost with the app's data by design; keep important files in Drive. |
+| Watermark shows a validation error | Watermarks support Latin characters only (standard PDF fonts). |
+| Odd Gradle errors | `flutter clean`, `flutter pub get`, re-run `build_runner`. |
+
+---
+
+## Command cheat sheet
+
+```bash
+flutter pub get
+dart run build_runner build --delete-conflicting-outputs
+flutter run
+flutter analyze
+flutter test
+flutter build apk --release
+flutter test tool/icons/generate_icons.dart     # regenerate launcher icons
+cd android && ./gradlew signingReport           # show SHA-1 fingerprints
+
+git add -A
+git commit -m "describe the change"
+git push
+```
+
+**Never commit:** `android/key.properties`, `*.jks`, `lib/firebase_options.dart`,
+`google-services.json`, `GoogleService-Info.plist` (all git-ignored).
+
+More detail for developers (and AI assistants): [PROJECT_NOTES.md](PROJECT_NOTES.md).
+
+---
 
 ## Architecture
 
@@ -147,18 +365,7 @@ Console.
 
 ### Release signing
 
-`android/app/build.gradle.kts` reads `android/key.properties` (git-ignored):
-
-```properties
-storeFile=../keystore/drivescan-release.jks
-storePassword=…
-keyAlias=…
-keyPassword=…
-```
-
-When that file is absent the release build falls back to the debug keystore so
-local release builds still run. Such an APK cannot be uploaded to Play — it
-fails at upload rather than silently shipping something unsigned.
+See [Building an APK](#building-an-apk).
 
 ## Scanner
 
