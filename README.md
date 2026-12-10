@@ -16,6 +16,7 @@ Scan pages with automatic edge detection, clean them up, export a compressed PDF
 ![Encryption](https://img.shields.io/badge/Storage-AES--256--GCM-E91E63)
 ![Platform](https://img.shields.io/badge/Platform-Android-3DDC84?logo=android&logoColor=white)
 ![Version](https://img.shields.io/badge/version-1.0.0-blue)
+![License](https://img.shields.io/badge/license-All%20rights%20reserved-red)
 
 ### [⬇️ Download the APK](apk/drivescan-v1.0.0.apk)
 
@@ -238,6 +239,14 @@ Watermarks support Latin (English) letters only.
 
 **Why can't I take a screenshot?**
 Screenshots are blocked on purpose to protect your documents.
+
+---
+
+## 📜 License
+
+**Copyright © 2026 Pooja Solanki. All rights reserved.**
+
+You are welcome to **view** this code and **install the app** for personal use. You may **not** copy, modify, reuse, publish, sell or submit this project (or any part of it) as your own without written permission. See [LICENSE](LICENSE) for the full terms.
 
 ---
 
